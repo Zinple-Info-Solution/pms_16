@@ -1,0 +1,177 @@
+{% extends "templates/web.html" %}
+
+{% block page_content %}
+<div class="container my-lease-portal">
+	<h2>My Lease</h2>
+
+	{% if no_tenant %}
+	<p class="text-muted">No tenant record is linked to your account. Please contact the property manager.</p>
+	{% else %}
+
+	<h4>Active / Past Leases</h4>
+	{% if leases %}
+	<table class="table table-bordered">
+		<thead>
+			<tr><th>Lease</th><th>Property</th><th>Start</th><th>End</th><th>Status</th><th>Monthly Amount</th></tr>
+		</thead>
+		<tbody>
+			{% for l in leases %}
+			<tr>
+				<td>{{ l.name }}</td>
+				<td>{{ l.building }}</td>
+				<td>{{ frappe.format(l.start_date, {"fieldtype": "Date"}) }}</td>
+				<td>{{ frappe.format(l.end_date, {"fieldtype": "Date"}) }}</td>
+				<td>{{ l.status }}</td>
+				<td>{{ frappe.format(l.net_monthly_amount, {"fieldtype": "Currency"}) }}</td>
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+	{% else %}
+	<p class="text-muted">No leases found.</p>
+	{% endif %}
+
+	<h4>Rent Schedule</h4>
+	{% if rent_schedule %}
+	<table class="table table-bordered">
+		<thead>
+			<tr><th>Lease</th><th>Period</th><th>Due Date</th><th>Amount</th><th>Status</th></tr>
+		</thead>
+		<tbody>
+			{% for r in rent_schedule %}
+			<tr>
+				<td>{{ r.parent }}</td>
+				<td>{{ r.billing_period }}</td>
+				<td>{{ frappe.format(r.due_date, {"fieldtype": "Date"}) }}</td>
+				<td>{{ frappe.format(r.total_amount, {"fieldtype": "Currency"}) }}</td>
+				<td>{{ r.status }}</td>
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+	{% else %}
+	<p class="text-muted">No rent cycles found.</p>
+	{% endif %}
+
+	<h4>My Maintenance Requests</h4>
+	{% if maintenance_requests %}
+	<table class="table table-bordered">
+		<thead>
+			<tr><th>Request</th><th>Subject</th><th>Priority</th><th>Status</th><th>Date</th><th></th></tr>
+		</thead>
+		<tbody>
+			{% for m in maintenance_requests %}
+			<tr id="mr-row-{{ m.name }}">
+				<td>{{ m.name }}</td>
+				<td>{{ m.subject }}</td>
+				<td>{{ m.priority }}</td>
+				<td>{{ m.status }}</td>
+				<td>{{ frappe.format(m.request_date, {"fieldtype": "Date"}) }}</td>
+				<td>
+					{% if m.work_order and m.work_order in confirmable_work_orders %}
+					<button class="btn btn-sm btn-success confirm-btn" data-name="{{ m.work_order }}">Confirm Fixed</button>
+					{% endif %}
+				</td>
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+	{% else %}
+	<p class="text-muted">No maintenance requests yet.</p>
+	{% endif %}
+
+	{% if active_units %}
+	<h5>Submit a Maintenance Request</h5>
+	<form id="mr-form" class="mr-form">
+		<div class="form-group">
+			<label>Unit</label>
+			<select class="form-control" name="unit_id" required>
+				{% for u in active_units %}
+				<option value="{{ u.unit_id }}" data-lease="{{ u.lease }}">{{ u.unit_id }}</option>
+				{% endfor %}
+			</select>
+		</div>
+		<div class="form-group">
+			<label>Issue Type</label>
+			<select class="form-control" name="issue_type" required>
+				{% for opt in ["Plumbing", "Electrical", "AC / HVAC", "Appliance", "Cleaning", "Pest Control", "Painting", "Structural", "Other"] %}
+				<option value="{{ opt }}">{{ opt }}</option>
+				{% endfor %}
+			</select>
+		</div>
+		<div class="form-group">
+			<label>Priority</label>
+			<select class="form-control" name="priority">
+				{% for opt in ["Low", "Medium", "High", "Urgent"] %}
+				<option value="{{ opt }}" {% if opt == "Medium" %}selected{% endif %}>{{ opt }}</option>
+				{% endfor %}
+			</select>
+		</div>
+		<div class="form-group">
+			<label>Subject</label>
+			<input class="form-control" type="text" name="subject" required>
+		</div>
+		<div class="form-group">
+			<label>Description</label>
+			<textarea class="form-control" name="description" rows="3"></textarea>
+		</div>
+		<button type="submit" class="btn btn-primary">Submit Request</button>
+		<div class="mr-form-error text-danger" style="display:none; margin-top: 8px;"></div>
+	</form>
+	{% else %}
+	<p class="text-muted">You need an active lease to submit a maintenance request.</p>
+	{% endif %}
+
+	{% endif %}
+</div>
+
+<script>
+document.querySelectorAll('.confirm-btn').forEach(function (btn) {
+	btn.addEventListener('click', function () {
+		btn.disabled = true;
+		frappe.call({
+			method: 'pms_16.www.my-work-orders.index.confirm_work_order',
+			args: { work_order: btn.getAttribute('data-name') },
+			callback: function () {
+				btn.textContent = 'Confirmed';
+			},
+			error: function () {
+				btn.disabled = false;
+			}
+		});
+	});
+});
+
+var mrForm = document.getElementById('mr-form');
+if (mrForm) {
+	mrForm.addEventListener('submit', function (e) {
+		e.preventDefault();
+		var errorEl = mrForm.querySelector('.mr-form-error');
+		errorEl.style.display = 'none';
+		var unitSelect = mrForm.querySelector('[name="unit_id"]');
+		var submitBtn = mrForm.querySelector('button[type="submit"]');
+		submitBtn.disabled = true;
+
+		frappe.call({
+			method: 'pms_16.www.my-lease.index.create_maintenance_request',
+			args: {
+				lease: unitSelect.options[unitSelect.selectedIndex].getAttribute('data-lease'),
+				unit_id: unitSelect.value,
+				subject: mrForm.querySelector('[name="subject"]').value,
+				issue_type: mrForm.querySelector('[name="issue_type"]').value,
+				priority: mrForm.querySelector('[name="priority"]').value,
+				description: mrForm.querySelector('[name="description"]').value
+			},
+			callback: function () {
+				window.location.reload();
+			},
+			error: function (r) {
+				submitBtn.disabled = false;
+				errorEl.textContent = (r && r.message) || 'Could not submit the request. Please try again.';
+				errorEl.style.display = 'block';
+			}
+		});
+	});
+}
+</script>
+{% endblock %}

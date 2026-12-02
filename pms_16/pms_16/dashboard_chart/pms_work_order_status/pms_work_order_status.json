@@ -1,0 +1,23 @@
+{
+ "doctype": "Dashboard Chart",
+ "name": "PMS Work Order Status",
+ "chart_name": "PMS Work Order Status",
+ "module": "Pms 16",
+ "chart_type": "Group By",
+ "document_type": "Work Order",
+ "group_by_type": "Count",
+ "group_by_based_on": "status",
+ "type": "Donut",
+ "timeseries": 0,
+ "number_of_groups": 0,
+ "is_public": 1,
+ "is_standard": 1,
+ "use_report_chart": 0,
+ "filters_json": "[]",
+ "custom_options": "{\"height\": 280}",
+ "color": "#3182ce",
+ "docstatus": 0,
+ "idx": 0,
+ "y_axis": [],
+ "roles": []
+}

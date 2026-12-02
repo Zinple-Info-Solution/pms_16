@@ -5,260 +5,111 @@ app_description = "APP FOR Property Management System"
 app_email = "akshayr@zinplemail.com"
 app_license = "mit"
 
-# Apps
-# ------------------
+# Apps screen (Frappe v16 desk)
+add_to_apps_screen = [
+	{
+		"name": "pms_16",
+		"logo": "/assets/frappe/images/frappe-framework-logo.svg",
+		"title": "PMS",
+		"route": "/app/pms",
+	},
+]
 
-# required_apps = []
 
-# Each item in the list will be shown as an app in the apps page
-# add_to_apps_screen = [
-# 	{
-# 		"name": "pms_16",
-# 		"logo": "/assets/pms_16/logo.png",
-# 		"title": "Pms 16",
-# 		"route": "/pms_16",
-# 		"has_permission": "pms_16.api.permission.has_app_permission"
-# 	}
-# ]
+# ------------------------------------------------------------------
+# The financial dashboard now lives inside the desk as a standard Page
+# (pms/pms/page/pms_dashboard  ->  /app/pms-dashboard).
+# The old portal page at /pms_dashboard is gone; keep old bookmarks working.
+# ------------------------------------------------------------------
+website_redirects = [
+    {"source": "/pms_dashboard", "target": "/app/pms-dashboard"},
+    {"source": "/pms-dashboard", "target": "/app/pms-dashboard"},
+]
 
-# Includes in <head>
-# ------------------
+standard_portal_menu_items = [
+    {"title": "My Lease", "route": "/my-lease", "reference_doctype": "Lease Agreement", "role": "Tenant"},
+    {"title": "My Properties", "route": "/my-property", "reference_doctype": "Owner Statement", "role": "Owner"},
+    {"title": "My Work Orders", "route": "/my-work-orders", "reference_doctype": "Work Order", "role": "Vendor"},
+]
 
-# include js, css files in header of desk.html
-# app_include_css = "/assets/pms_16/css/pms_16.css"
-# app_include_js = "/assets/pms_16/js/pms_16.js"
+# ------------------------------------------------------------------
+# Document Events — keep Rent Schedule in sync with invoice payments
+# ------------------------------------------------------------------
+doc_events = {
+    "Sales Invoice": {
+        "on_submit": "pms_16.pms_16.billing.on_invoice_change",
+        "on_update_after_submit": "pms_16.pms_16.billing.on_invoice_change",
+        "on_cancel": "pms_16.pms_16.billing.on_invoice_change",
+        "on_trash": "pms_16.pms_16.billing.on_invoice_trash",
+    },
+    "Payment Entry": {
+        "on_submit": "pms_16.pms_16.billing.on_payment_entry",
+        "on_cancel": "pms_16.pms_16.billing.on_payment_entry",
+    },
+    "Move Out": {
+        "on_submit": "pms_16.pms_16.billing.on_move_out",
+    },
+}
 
-# include js, css files in header of web template
-# web_include_css = "/assets/pms_16/css/pms_16.css"
-# web_include_js = "/assets/pms_16/js/pms_16.js"
-
-# include custom scss in every website theme (without file extension ".scss")
-# website_theme_scss = "pms_16/public/scss/website"
-
-# include js, css files in header of web form
-# webform_include_js = {"doctype": "public/js/doctype.js"}
-# webform_include_css = {"doctype": "public/css/doctype.css"}
-
-# include js in page
-# page_js = {"page" : "public/js/file.js"}
-
-# include js in doctype views
-# doctype_js = {"doctype" : "public/js/doctype.js"}
-# doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
-# doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
-# doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
-
-# Svg Icons
-# ------------------
-# include app icons in desk
-# app_include_icons = "pms_16/public/icons.svg"
-
-# Home Pages
-# ----------
-
-# application home page (will override Website Settings)
-# home_page = "login"
-
-# website user home page (by Role)
-# role_home_page = {
-# 	"Role": "home_page"
-# }
-
-# Generators
-# ----------
-
-# automatically create page for each record of this doctype
-# website_generators = ["Web Page"]
-
-# automatically load and sync documents of this doctype from downstream apps
-# importable_doctypes = [doctype_1]
-
-# Jinja
-# ----------
-
-# add methods and filters to jinja environment
-# jinja = {
-# 	"methods": "pms_16.utils.jinja_methods",
-# 	"filters": "pms_16.utils.jinja_filters"
-# }
-
-# Installation
-# ------------
-
-# before_install = "pms_16.install.before_install"
-# after_install = "pms_16.install.after_install"
-
-# Uninstallation
-# ------------
-
-# before_uninstall = "pms_16.uninstall.before_uninstall"
-# after_uninstall = "pms_16.uninstall.after_uninstall"
-
-# Integration Setup
-# ------------------
-# To set up dependencies/integrations with other apps
-# Name of the app being installed is passed as an argument
-
-# before_app_install = "pms_16.utils.before_app_install"
-# after_app_install = "pms_16.utils.after_app_install"
-
-# Integration Cleanup
-# -------------------
-# To clean up dependencies/integrations with other apps
-# Name of the app being uninstalled is passed as an argument
-
-# before_app_uninstall = "pms_16.utils.before_app_uninstall"
-# after_app_uninstall = "pms_16.utils.after_app_uninstall"
-
-# Build
-# ------------------
-# To hook into the build process
-
-# after_build = "pms_16.build.after_build"
-
-# Desk Notifications
-# ------------------
-# See frappe.core.notifications.get_notification_config
-
-# notification_config = "pms_16.notifications.get_notification_config"
-
-# Awesome Bar
-# -----------
-# Extra search results: list of dicts with label, description, route, index.
-# route: ["List", "ToDo"], "/desk/docs/some/page", or "https://example.com"
-# awesomebar_search = ["pms_16.search.awesomebar_results"]
-
-# Permissions
-# -----------
-# Permissions evaluated in scripted ways
-
-# permission_query_conditions = {
-# 	"Event": "frappe.desk.doctype.event.event.get_permission_query_conditions",
-# }
-#
-# has_permission = {
-# 	"Event": "frappe.desk.doctype.event.event.has_permission",
-# }
-
-# Document Events
-# ---------------
-# Hook on document methods and events
-
-# doc_events = {
-# 	"*": {
-# 		"on_update": "method",
-# 		"on_cancel": "method",
-# 		"on_trash": "method"
-# 	}
-# }
-
+# ------------------------------------------------------------------
 # Scheduled Tasks
-# ---------------
+# ------------------------------------------------------------------
+scheduler_events = {
+    "hourly": [
+        "pms_16.pms_16.maintenance.escalate_overdue_work_orders",
+    ],
+    "daily": [
+        "pms_16.pms_16.tasks.check_lease_expiry",
+        "pms_16.pms_16.tasks.send_lease_expiry_reminders",
+        "pms_16.pms_16.tasks.send_signature_reminders",
+        "pms_16.pms_16.tasks.send_renewal_offers",
+        "pms_16.pms_16.tasks.apply_rent_escalations",
+        "pms_16.pms_16.billing.generate_due_invoices",
+        "pms_16.pms_16.billing.apply_late_fees",
+        "pms_16.pms_16.tasks.send_overdue_rent_reminders",
+        "pms_16.pms_16.maintenance.generate_preventive_work_orders",
+    ],
+    "monthly": [
+        "pms_16.pms_16.owner_accounting.generate_monthly_owner_statements",
+    ],
+}
 
-# scheduler_events = {
-# 	"all": [
-# 		"pms_16.tasks.all"
-# 	],
-# 	"daily": [
-# 		"pms_16.tasks.daily"
-# 	],
-# 	"hourly": [
-# 		"pms_16.tasks.hourly"
-# 	],
-# 	"weekly": [
-# 		"pms_16.tasks.weekly"
-# 	],
-# 	"monthly": [
-# 		"pms_16.tasks.monthly"
-# 	],
-# }
+# Used by the PMS print formats
+jinja = {
+    "methods": [
+        "pms_16.pms_16.print_lease.get_lease_print_data",
+        "pms_16.pms_16.print_billing.get_invoice_print_data",
+        "pms_16.pms_16.print_billing.get_payment_print_data",
+    ],
+}
 
-# Testing
-# -------
+# ------------------------------------------------------------------
+# Fixtures  (export custom fields on Asset / Sales Invoice Item etc.)
+# Run:  bench --site <site> export-fixtures
+# ------------------------------------------------------------------
+fixtures = [
+    {
+        "dt": "Custom Field",
+        "filters": [
+            [
+                "dt",
+                "in",
+                ["Asset", "Sales Invoice Item", "Maintenance Schedule Item"],
+            ]
+        ],
+    },
+]
 
-# before_tests = "pms_16.install.before_tests"
-
-# Extend DocType Class
-# ------------------------------
+# ------------------------------------------------------------------
+# Ship the PMS Financial dashboard with the app.
 #
-# Specify custom mixins to extend the standard doctype controller.
-# extend_doctype_class = {
-# 	"Task": "pms_16.custom.task.CustomTaskMixin"
-# }
-
-# Overriding Methods
-# ------------------------------
-#
-# override_whitelisted_methods = {
-# 	"frappe.desk.doctype.event.event.get_events": "pms_16.event.get_events"
-# }
-#
-# each overriding function accepts a `data` argument;
-# generated from the base implementation of the doctype dashboard,
-# along with any modifications made in other Frappe apps
-# override_doctype_dashboards = {
-# 	"Task": "pms_16.task.get_dashboard_data"
-# }
-
-# exempt linked doctypes from being automatically cancelled
-#
-# auto_cancel_exempted_doctypes = ["Auto Repeat"]
-
-# Ignore links to specified DocTypes when deleting documents
-# -----------------------------------------------------------
-
-# ignore_links_on_delete = ["Communication", "ToDo"]
-
-# Request Events
-# ----------------
-# before_request = ["pms_16.utils.before_request"]
-# after_request = ["pms_16.utils.after_request"]
-
-# Job Events
-# ----------
-# before_job = ["pms_16.utils.before_job"]
-# after_job = ["pms_16.utils.after_job"]
-
-# User Data Protection
-# --------------------
-
-# user_data_fields = [
-# 	{
-# 		"doctype": "{doctype_1}",
-# 		"filter_by": "{filter_by}",
-# 		"redact_fields": ["{field_1}", "{field_2}"],
-# 		"partial": 1,
-# 	},
-# 	{
-# 		"doctype": "{doctype_2}",
-# 		"filter_by": "{filter_by}",
-# 		"partial": 1,
-# 	},
-# 	{
-# 		"doctype": "{doctype_3}",
-# 		"strict": False,
-# 	},
-# 	{
-# 		"doctype": "{doctype_4}"
-# 	}
-# ]
-
-# Authentication and authorization
-# --------------------------------
-
-# auth_hooks = [
-# 	"pms_16.auth.validate"
-# ]
-
-# Automatically update python controller files with type annotations for this app.
-# export_python_type_annotations = True
-
-# default_log_clearing_doctypes = {
-# 	"Logging DocType Name": 30  # days to retain logs
-# }
-
-# Translation
-# ------------
-# List of apps whose translatable strings should be excluded from this app's translations.
-# ignore_translatable_strings_from = []
-
+# Frappe already imports "Dashboard Chart Source" records from module
+# folders on migrate. Declaring the three below tells `bench migrate`
+# to also import our standard Dashboard, Dashboard Chart and Number Card
+# records from  pms_16/pms_16/{dashboard,dashboard_chart,number_card}/<name>/.
+# ------------------------------------------------------------------
+importable_doctypes = [
+    "Dashboard Chart",
+    "Number Card",
+    "Dashboard",
+]

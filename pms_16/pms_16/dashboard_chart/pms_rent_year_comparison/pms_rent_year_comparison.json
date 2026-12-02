@@ -1,0 +1,21 @@
+{
+ "doctype": "Dashboard Chart",
+ "name": "PMS Rent Year Comparison",
+ "chart_name": "PMS Rent Year Comparison",
+ "module": "Pms 16",
+ "chart_type": "Custom",
+ "source": "PMS Rent Year Comparison",
+ "type": "Bar",
+ "timeseries": 0,
+ "is_public": 1,
+ "is_standard": 1,
+ "use_report_chart": 0,
+ "number_of_groups": 0,
+ "filters_json": "{}",
+ "custom_options": "{\"fieldtype\": \"Currency\", \"colors\": [\"#c6f6d5\", \"#38a169\"], \"height\": 280}",
+ "color": "#38a169",
+ "docstatus": 0,
+ "idx": 0,
+ "y_axis": [],
+ "roles": []
+}

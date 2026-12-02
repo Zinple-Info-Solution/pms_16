@@ -1,0 +1,110 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-07-22 10:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "apply",
+  "unit",
+  "facility",
+  "charge_type",
+  "amount",
+  "unit_type",
+  "floor_no",
+  "auto_fetched",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "columns": 1,
+   "default": "1",
+   "description": "Untick to exclude this facility from the lease amount",
+   "fieldname": "apply",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Apply"
+  },
+  {
+   "columns": 2,
+   "fieldname": "unit",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Unit",
+   "options": "Unit"
+  },
+  {
+   "columns": 2,
+   "fieldname": "facility",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Facility",
+   "options": "Property Facility",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "default": "Recurring",
+   "fetch_from": "facility.charge_type",
+   "fetch_if_empty": 1,
+   "fieldname": "charge_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Charge Type",
+   "options": "Recurring\nOne Time",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fetch_from": "facility.default_amount",
+   "fetch_if_empty": 1,
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Amount"
+  },
+  {
+   "fieldname": "unit_type",
+   "fieldtype": "Data",
+   "label": "Unit Type",
+   "read_only": 1
+  },
+  {
+   "fieldname": "floor_no",
+   "fieldtype": "Data",
+   "label": "Floor No",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "auto_fetched",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Auto Fetched",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "remarks",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Remarks"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-07-22 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Pms 16",
+ "name": "Lease Facility Charge",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,18 @@
+{
+ "doctype": "Number Card",
+ "name": "PMS Active Leases",
+ "label": "PMS Active Leases",
+ "module": "Pms 16",
+ "is_public": 1,
+ "is_standard": 1,
+ "show_percentage_stats": 1,
+ "stats_time_interval": "Monthly",
+ "filters_json": "[[\"Lease Agreement\", \"docstatus\", \"=\", 1], [\"Lease Agreement\", \"status\", \"=\", \"Active\"]]",
+ "dynamic_filters_json": "",
+ "docstatus": 0,
+ "idx": 0,
+ "color": "#38a169",
+ "type": "Document Type",
+ "document_type": "Lease Agreement",
+ "function": "Count"
+}

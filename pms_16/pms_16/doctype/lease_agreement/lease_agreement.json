@@ -1,0 +1,441 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "naming_series:",
+ "creation": "2026-06-23 15:05:43.272223",
+ "doctype": "DocType",
+ "default_print_format": "Lease Agreement Contract",
+ "engine": "InnoDB",
+ "field_order": [
+  "tenant",
+  "customer",
+  "address",
+  "building",
+  "lease_based_on",
+  "start_date",
+  "column_break_dwnm",
+  "floor",
+  "based_on_by_unit",
+  "naming_series",
+  "billing_frequency",
+  "billing_based_on",
+  "end_date",
+  "renewed_from",
+  "rent_increase_percent",
+  "section_break_vypb",
+  "units",
+  "section_charges",
+  "additional_charges",
+  "section_facilities",
+  "auto_fetch_facilities",
+  "facilities",
+  "facility_charges_monthly",
+  "column_break_fac",
+  "facility_charges_one_time",
+  "section_discount",
+  "discount_type",
+  "discount_value",
+  "column_break_disc",
+  "discount_per_month",
+  "section_break_shnd",
+  "rent_amount",
+  "security_deposit",
+  "column_break_totals",
+  "total_rent",
+  "monthly_charges",
+  "one_time_charges",
+  "net_monthly_amount",
+  "section_schedule",
+  "rent_schedule",
+  "section_escalation",
+  "rent_escalation",
+  "status",
+  "renewal_offered",
+  "esign_status",
+  "esign_request_id",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "tenant",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Tenant",
+   "options": "Tenant",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "tenant.customer",
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Tenant Name",
+   "options": "Customer",
+   "read_only": 1
+  },
+  {
+   "fieldname": "building",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Property",
+   "options": "Property",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_dwnm",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "floor",
+   "fieldtype": "Data",
+   "label": "Floor"
+  },
+  {
+   "default": "Monthly",
+   "fieldname": "billing_frequency",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Billing Frequency",
+   "options": "Monthly\nQuarterly\nHalf-Yearly\nYearly",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_break_shnd",
+   "fieldtype": "Section Break",
+   "label": "Amounts"
+  },
+  {
+   "description": "Leave 0 to auto-calculate from units",
+   "fieldname": "rent_amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Rent Amount (Monthly)"
+  },
+  {
+   "fieldname": "security_deposit",
+   "fieldtype": "Currency",
+   "label": "Security Deposit"
+  },
+  {
+   "fieldname": "column_break_totals",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Sum of monthly rent of all units",
+   "fieldname": "total_rent",
+   "fieldtype": "Currency",
+   "label": "Total Monthly Rent",
+   "read_only": 1
+  },
+  {
+   "fieldname": "monthly_charges",
+   "fieldtype": "Currency",
+   "label": "Recurring Charges / Month (incl. Facilities)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "one_time_charges",
+   "fieldtype": "Currency",
+   "label": "One Time Charges (incl. Facilities)",
+   "read_only": 1
+  },
+  {
+   "description": "Rent + recurring charges - discount",
+   "fieldname": "net_monthly_amount",
+   "fieldtype": "Currency",
+   "label": "Net Monthly Amount",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_charges",
+   "fieldtype": "Section Break",
+   "label": "Additional Charges"
+  },
+  {
+   "fieldname": "additional_charges",
+   "fieldtype": "Table",
+   "label": "Additional Charges",
+   "options": "Lease Additional Charge"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_discount",
+   "fieldtype": "Section Break",
+   "label": "Discount"
+  },
+  {
+   "fieldname": "discount_type",
+   "fieldtype": "Select",
+   "label": "Discount Type",
+   "options": "\nPercentage\nAmount"
+  },
+  {
+   "depends_on": "discount_type",
+   "description": "Percentage of monthly rent, or fixed amount per month",
+   "fieldname": "discount_value",
+   "fieldtype": "Float",
+   "label": "Discount Value"
+  },
+  {
+   "fieldname": "column_break_disc",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "discount_per_month",
+   "fieldtype": "Currency",
+   "label": "Discount / Month",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_schedule",
+   "fieldtype": "Section Break",
+   "label": "Rent Collection Schedule"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "rent_schedule",
+   "fieldtype": "Table",
+   "label": "Rent Schedule",
+   "options": "Rent Schedule",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_escalation",
+   "fieldtype": "Section Break",
+   "label": "Rent Escalation"
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "Automatically bumps the lease's Rent Amount on the given date and regenerates upcoming rent schedule rows.",
+   "fieldname": "rent_escalation",
+   "fieldtype": "Table",
+   "label": "Rent Escalation Schedule",
+   "options": "Rent Escalation Schedule"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "\nActive\nNotice Given\nExpired\nTerminated"
+  },
+  {
+   "default": "0",
+   "fieldname": "renewal_offered",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Renewal Offered",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "default": "Not Sent",
+   "fieldname": "esign_status",
+   "fieldtype": "Select",
+   "label": "E-Sign Status",
+   "no_copy": 1,
+   "options": "Not Sent\nSent\nSigned\nFailed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "esign_request_id",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Zoho Sign Request ID",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Lease Agreement",
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "series",
+   "options": "LA-.YYYY.-.MM.-.####"
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Link",
+   "label": "Address",
+   "options": "Address"
+  },
+  {
+   "default": "0",
+   "fieldname": "based_on_by_unit",
+   "fieldtype": "Check",
+   "label": "Based On By Unit"
+  },
+  {
+   "fieldname": "section_break_vypb",
+   "fieldtype": "Section Break"
+  },
+  {
+   "depends_on": "eval: doc.based_on_by_unit == 1",
+   "fieldname": "units",
+   "fieldtype": "Table",
+   "label": "Units",
+   "options": "Lease Agreement Unit"
+  },
+  {
+   "fieldname": "start_date",
+   "fieldtype": "Date",
+   "label": "Start Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "end_date",
+   "fieldtype": "Date",
+   "label": "End Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "renewed_from",
+   "fieldtype": "Link",
+   "label": "Renewed From",
+   "options": "Lease Agreement",
+   "read_only": 1,
+   "no_copy": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "rent_increase_percent",
+   "fieldtype": "Percent",
+   "label": "Renewal Rent Increase (%)",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "renewed_from"
+  },
+  {
+   "default": "Whole Building",
+   "description": "Whole Building auto-adds every vacant unit of the building",
+   "fieldname": "lease_based_on",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Lease Based On",
+   "options": "Whole Building\nSelected Units"
+  },
+  {
+   "description": "Asset Wise = one invoice line per unit. Building Wise = one consolidated line.",
+   "fieldname": "billing_based_on",
+   "fieldtype": "Select",
+   "label": "Billing Based On",
+   "options": "Building Wise\nAsset Wise"
+  },
+  {
+   "fieldname": "section_facilities",
+   "fieldtype": "Section Break",
+   "label": "Facility Charges (From Units)"
+  },
+  {
+   "default": "1",
+   "description": "Keeps the table below in sync with the facilities ticked on each unit's Asset record.",
+   "fieldname": "auto_fetch_facilities",
+   "fieldtype": "Check",
+   "label": "Auto Fetch Facilities From Units"
+  },
+  {
+   "fieldname": "facilities",
+   "fieldtype": "Table",
+   "label": "Facility Charges",
+   "options": "Lease Facility Charge"
+  },
+  {
+   "fieldname": "facility_charges_monthly",
+   "fieldtype": "Currency",
+   "label": "Facility Charges / Month",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_fac",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "facility_charges_one_time",
+   "fieldtype": "Currency",
+   "label": "Facility Charges (One Time)",
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-11-04 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Pms 16",
+ "name": "Lease Agreement",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Property Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Leasing Agent",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accountant",
+   "share": 1
+  },
+  {
+   "if_owner": 0,
+   "read": 1,
+   "role": "Tenant"
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

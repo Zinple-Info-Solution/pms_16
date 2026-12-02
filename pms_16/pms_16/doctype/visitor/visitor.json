@@ -1,0 +1,101 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "naming_series:",
+ "creation": "2026-07-04 13:12:04.927049",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "name1",
+  "phone_no",
+  "address",
+  "column_break_fgcn",
+  "parcking_slot",
+  "coming_to_vist",
+  "clock_in",
+  "clock_out",
+  "naming_series"
+ ],
+ "fields": [
+  {
+   "fieldname": "name1",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "phone_no",
+   "fieldtype": "Data",
+   "options": "Phone",
+   "in_list_view": 1,
+   "label": "Phone No"
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Small Text",
+   "label": "Address"
+  },
+  {
+   "fieldname": "column_break_fgcn",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "clock_in",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Clock In"
+  },
+  {
+   "fieldname": "clock_out",
+   "fieldtype": "Datetime",
+   "label": "Clock Out"
+  },
+  {
+   "fieldname": "parcking_slot",
+   "fieldtype": "Data",
+   "label": "Parking Slot"
+  },
+  {
+   "fieldname": "coming_to_vist",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Coming To Visit",
+   "options": "Customer"
+  },
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "VI-.YYYY.-.MM.-.#####"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-07-11 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Pms 16",
+ "name": "Visitor",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

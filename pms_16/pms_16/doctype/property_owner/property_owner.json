@@ -1,0 +1,27 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-09-25 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": ["owner_id", "share_percent", "is_primary"],
+ "fields": [
+  {"fieldname": "owner_id", "fieldtype": "Link", "in_list_view": 1, "label": "Owner", "options": "Owner", "reqd": 1},
+  {"fieldname": "share_percent", "fieldtype": "Percent", "in_list_view": 1, "label": "Share %"},
+  {"default": "0", "fieldname": "is_primary", "fieldtype": "Check", "in_list_view": 1, "label": "Primary Owner"}
+ ],
+ "grid_page_length": 50,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-09-25 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Pms 16",
+ "name": "Property Owner",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

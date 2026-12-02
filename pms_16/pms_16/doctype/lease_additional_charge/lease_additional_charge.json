@@ -1,0 +1,28 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-07-13 10:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": ["charge_name", "charge_type", "amount", "remarks"],
+ "fields": [
+  {"fieldname": "charge_name", "fieldtype": "Data", "in_list_view": 1, "label": "Charge Name", "reqd": 1},
+  {"default": "Recurring", "fieldname": "charge_type", "fieldtype": "Select", "in_list_view": 1, "label": "Charge Type", "options": "Recurring\nOne Time", "reqd": 1},
+  {"fieldname": "amount", "fieldtype": "Currency", "in_list_view": 1, "label": "Amount", "reqd": 1, "description": "Recurring = added every month. One Time = added to first invoice only."},
+  {"fieldname": "remarks", "fieldtype": "Data", "in_list_view": 1, "label": "Remarks"}
+ ],
+ "grid_page_length": 50,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-07-13 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Pms 16",
+ "name": "Lease Additional Charge",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
