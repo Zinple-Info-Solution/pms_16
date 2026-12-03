@@ -192,8 +192,10 @@ def apply_rent_escalations():
 
 def send_overdue_rent_reminders():
     """
-    Runs daily. Notifies the lease owner about Pending rent cycles that are
+    Runs daily. Notifies the lease owner about unpaid rent cycles that are
     past their due date — at 1, 3, 7, 14 and 30 days overdue (not every day).
+    "Unpaid" is Pending (not invoiced yet) or Invoiced: rows are invoiced a
+    few days before they fall due, so an overdue row is usually Invoiced.
     """
     from frappe.utils import date_diff as _date_diff
 
@@ -202,10 +204,10 @@ def send_overdue_rent_reminders():
                rs.billing_period, rs.sales_invoice, la.tenant, la.customer
         FROM `tabRent Schedule` rs
         INNER JOIN `tabLease Agreement` la ON la.name = rs.parent
-        WHERE rs.status = 'Pending'
+        WHERE rs.status IN ('Pending', 'Invoiced')
           AND rs.due_date < %s
           AND la.docstatus = 1
-          AND la.status = 'Active'
+          AND la.status IN ('Active', 'Notice Given')
     """, today(), as_dict=True)
 
     for r in rows:
@@ -358,7 +360,7 @@ def send_renewal_offers():
             if tenant_email:
                 frappe.sendmail(
                     recipients=[tenant_email],
-                    subject=f"Your lease is coming up for renewal",
+                    subject="Your lease is coming up for renewal",
                     message=(
                         f"<p>Your lease <b>{lease.name}</b> is ending soon. A renewal "
                         f"offer <b>{renewal_name}</b> has been prepared — log in to your "

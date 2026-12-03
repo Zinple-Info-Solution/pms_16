@@ -8,6 +8,8 @@
 import frappe
 from frappe.utils import flt, getdate
 
+from pms_16.pms_16.billing import DEPOSIT_ITEM
+
 
 def populate_owner_statement(statement):
     """(Re)compute income_lines, expense_lines and the fee/distribution
@@ -20,21 +22,25 @@ def populate_owner_statement(statement):
         )
 
     income_rows = frappe.db.sql("""
-        SELECT si.posting_date, si.name, si.customer, sii.amount
+        SELECT si.posting_date, si.name, si.customer, sii.net_amount AS amount
         FROM `tabSales Invoice Item` sii
         INNER JOIN `tabSales Invoice` si ON si.name = sii.parent
         WHERE sii.cost_center = %(cost_center)s
           AND si.docstatus = 1
+          -- a security deposit is held for the tenant, not owner income
+          -- (a deposit-shortfall invoice has no lease link and stays in)
+          AND NOT (sii.item_code = %(deposit_item)s AND IFNULL(sii.custom_lease_agreement, '') != '')
           AND si.posting_date BETWEEN %(start)s AND %(end)s
         ORDER BY si.posting_date
     """, {
         "cost_center": property_doc.cost_center,
         "start": statement.period_start,
         "end": statement.period_end,
+        "deposit_item": DEPOSIT_ITEM,
     }, as_dict=True)
 
     expense_rows = frappe.db.sql("""
-        SELECT pi.posting_date, pi.name, pi.supplier, pii.amount
+        SELECT pi.posting_date, pi.name, pi.supplier, pii.net_amount AS amount
         FROM `tabPurchase Invoice Item` pii
         INNER JOIN `tabPurchase Invoice` pi ON pi.name = pii.parent
         WHERE pii.cost_center = %(cost_center)s
@@ -159,7 +165,19 @@ def generate_monthly_owner_statements():
 def create_distribution(owner_statement_name):
     """Create (and submit) an Owner Distribution + Payment Entry paying out
     an Owner Statement's net_distributable amount to the owner's Supplier."""
+    frappe.has_permission("Owner Distribution", "create", throw=True)
     statement = frappe.get_doc("Owner Statement", owner_statement_name)
+    statement.check_permission("read")
+
+    # Never pay the same statement out twice
+    already = frappe.db.get_value(
+        "Owner Distribution", {"owner_statement": statement.name, "docstatus": 1}, "name"
+    )
+    if statement.status == "Distributed" or already:
+        frappe.throw(
+            f"Owner Statement <b>{statement.name}</b> has already been distributed"
+            + (f" (<b>{already}</b>)." if already else ".")
+        )
     if flt(statement.net_distributable) <= 0:
         frappe.throw("Nothing to distribute: Net Distributable is zero or negative.")
 
@@ -183,6 +201,7 @@ def bulk_create_distributions(owner_statement_names):
     view's "Distribute Selected" action — the blueprint's "Accountant
     approves batch" step. Each statement is independent: one failing
     (nothing to distribute, no Supplier, etc.) doesn't stop the rest."""
+    frappe.has_permission("Owner Distribution", "create", throw=True)
     if isinstance(owner_statement_names, str):
         owner_statement_names = frappe.parse_json(owner_statement_names)
 

@@ -39,6 +39,13 @@ class MoveOut(Document):
                 sync_unit_listing(self.unit, "Notice Given")
 
     def on_cancel(self):
+        # Submitting put the unit into make-ready (billing.on_move_out); the
+        # tenant hasn't actually left, so give the unit back its occupied state.
+        if frappe.db.get_value("Unit", self.unit, "status") == "Under Maintenance":
+            status = "Notice Given" if self.notice_date else "Occupied"
+            frappe.db.set_value("Unit", self.unit, "status", status)
+            sync_unit_listing(self.unit, status)
+
         if self.settlement and frappe.db.get_value("Security Deposit Settlement", self.settlement, "docstatus") == 0:
             frappe.delete_doc("Security Deposit Settlement", self.settlement, ignore_permissions=True)
             self.db_set("settlement", None)

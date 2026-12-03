@@ -61,6 +61,7 @@ def get_previous_reading(unit, utility_type, lease=None, reading_date=None, name
     """Last reading of this unit's meter before `reading_date`; failing that,
     the meter reading recorded at Move In for this lease (or the lease it
     renewed); else 0."""
+    frappe.has_permission("Utility Reading", "read", throw=True)
     previous = frappe.get_all(
         "Utility Reading",
         filters={
@@ -94,6 +95,7 @@ def get_previous_reading(unit, utility_type, lease=None, reading_date=None, name
 
 @frappe.whitelist()
 def get_last_rate(unit, utility_type, name=None):
+    frappe.has_permission("Utility Reading", "read", throw=True)
     rate = frappe.get_all(
         "Utility Reading",
         filters={"unit": unit, "utility_type": utility_type, "name": ["!=", name or ""]},

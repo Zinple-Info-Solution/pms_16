@@ -93,8 +93,19 @@ def occupancy():
 # --------------------------------------------------------------------------
 # Number Card methods  (Custom type -> return {"value": .., "fieldtype": ..})
 # --------------------------------------------------------------------------
+def _check_dashboard_access():
+    """Number-card methods are whitelisted, so any logged-in user (portal
+    tenants and owners too) can call them: same check as financial_overview."""
+    if not (
+        frappe.has_permission("Lease Agreement", "read")
+        or frappe.has_permission("Sales Invoice", "read")
+    ):
+        frappe.throw(frappe._("Not permitted"), frappe.PermissionError)
+
+
 @frappe.whitelist()
 def rent_collected_mtd(filters=None):
+    _check_dashboard_access()
     today = getdate(nowdate())
     start = get_first_day(today)
     end = get_last_day(today)
@@ -103,11 +114,13 @@ def rent_collected_mtd(filters=None):
 
 @frappe.whitelist()
 def rent_outstanding(filters=None):
+    _check_dashboard_access()
     return {"value": outstanding_total(), "fieldtype": "Currency"}
 
 
 @frappe.whitelist()
 def occupancy_rate(filters=None):
+    _check_dashboard_access()
     occupied, total, rate = occupancy()
     return {"value": flt(rate, 1), "fieldtype": "Percent"}
 

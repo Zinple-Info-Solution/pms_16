@@ -215,7 +215,8 @@ frappe.ui.form.on('Lease Agreement', {
                         'floor_no',
                         'status'
                     ],
-                    limit: 100
+                    order_by: 'name asc',
+                    limit: 1000
                 },
                 callback: function(r) {
                     let units = r.message || [];
@@ -262,6 +263,8 @@ frappe.ui.form.on('Lease Agreement', {
                             🔍 Showing vacant units in Property: <b>${frm.doc.building}</b>
                             — Total: <b>${units.length}</b> unit(s)
                         </p>
+                        <input type="text" class="form-control unit-search" style="margin-bottom:8px;"
+                            placeholder="${__('Search by unit, floor, type, template, area or rent')}">
                         <div style="overflow-x:auto; max-height:300px; overflow-y:auto;">
                             <table style="width:100%; border-collapse:collapse; font-size:13px;">
                                 <thead>
@@ -282,6 +285,11 @@ frappe.ui.form.on('Lease Agreement', {
                                 </thead>
                                 <tbody>
                                     ${unit_rows_html}
+                                    <tr class="unit-no-match" style="display:none;">
+                                        <td colspan="10" style="padding:12px; border:1px solid #ddd; text-align:center; color:#888;">
+                                            ${__('No units match your search')}
+                                        </td>
+                                    </tr>
                                 </tbody>
                             </table>
                         </div>
@@ -395,12 +403,16 @@ frappe.ui.form.on('Lease Agreement', {
 
                     const refresh_selection = () => {
                         const selected = get_selected();
-                        dialog.$wrapper.find('tbody tr').each((i, tr) => {
+                        dialog.$wrapper.find('tbody tr[data-index]').each((i, tr) => {
                             const on = $(tr).find('.unit-check').prop('checked');
                             $(tr).css('background', on ? '#d4edda' : 'white');
                         });
+                        // "Select all" reflects only the rows the search is showing
+                        const visible = dialog.$wrapper.find('tbody tr[data-index]').filter(function() {
+                            return $(this).css('display') !== 'none';
+                        }).find('.unit-check');
                         dialog.$wrapper.find('.unit-check-all')
-                            .prop('checked', selected.length === units.length);
+                            .prop('checked', visible.length > 0 && visible.filter(':checked').length === visible.length);
                         const info = dialog.$wrapper.find('.selected-units-info');
                         if (!selected.length) {
                             info.html('👆 Tick one or more units').css('color', '#888');
@@ -415,10 +427,25 @@ frappe.ui.form.on('Lease Agreement', {
 
                     dialog.$wrapper.on('change', '.unit-check', refresh_selection);
                     dialog.$wrapper.on('change', '.unit-check-all', function() {
-                        dialog.$wrapper.find('.unit-check').prop('checked', $(this).prop('checked'));
+                        // Tick/untick only the rows matching the current search
+                        dialog.$wrapper.find('tbody tr[data-index]').filter(function() {
+                            return $(this).css('display') !== 'none';
+                        }).find('.unit-check').prop('checked', $(this).prop('checked'));
                         refresh_selection();
                     });
-                    dialog.$wrapper.on('click', 'tbody tr', function(e) {
+                    dialog.$wrapper.on('input', '.unit-search', function() {
+                        const terms = ($(this).val() || '').toLowerCase().split(/\s+/).filter(Boolean);
+                        let shown = 0;
+                        dialog.$wrapper.find('tbody tr[data-index]').each((i, tr) => {
+                            const text = $(tr).text().toLowerCase();
+                            const match = terms.every(t => text.includes(t));
+                            $(tr).css('display', match ? '' : 'none');
+                            if (match) shown++;
+                        });
+                        dialog.$wrapper.find('.unit-no-match').css('display', shown ? 'none' : '');
+                        refresh_selection();
+                    });
+                    dialog.$wrapper.on('click', 'tbody tr[data-index]', function(e) {
                         if ($(e.target).is('input')) return;
                         const cb = $(this).find('.unit-check');
                         cb.prop('checked', !cb.prop('checked'));
@@ -427,6 +454,7 @@ frappe.ui.form.on('Lease Agreement', {
 
                     dialog.show();
                     refresh_selection();
+                    setTimeout(() => dialog.$wrapper.find('.unit-search').trigger('focus'), 300);
                 }
             });
 
@@ -441,7 +469,7 @@ frappe.ui.form.on('Lease Agreement', {
 function create_sales_invoice(frm, schedule_row) {
     frappe.dom.freeze(__("Creating Sales Invoice..."));
     frappe.call({
-        method: "pms_16.pms_16.billing.make_rent_invoice",
+        method: "pms_16.pms_16.billing.create_rent_invoice",
         args: {
             lease_name  : frm.doc.name,
             schedule_row: schedule_row || null

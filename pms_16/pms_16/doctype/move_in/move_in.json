@@ -12,6 +12,7 @@
   "move_in_date",
   "column_break_main",
   "tenant",
+  "tenant_name",
   "key_handover_notes",
   "section_checklist",
   "checklist_template",
@@ -66,6 +67,15 @@
    "label": "Tenant",
    "options": "Tenant",
    "read_only": 1
+  },
+  {
+   "fieldname": "tenant_name",
+   "fieldtype": "Data",
+   "label": "Tenant Name",
+   "fetch_from": "tenant.full_name",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
   },
   {
    "fieldname": "key_handover_notes",

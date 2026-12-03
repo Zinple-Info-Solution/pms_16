@@ -138,6 +138,25 @@ def webhook():
         return {"status": "already_processed"}
 
     si = frappe.get_doc("Sales Invoice", invoice_name)
+    if si.docstatus == 0:
+        # PMS raises invoices as drafts and emails the pay link straight
+        # away, so a tenant can pay before staff submit. The money has
+        # arrived: don't drop it silently, make sure someone records it.
+        message = (
+            f"Razorpay payment {razorpay_payment_id} of {amount_paid} was received for "
+            f"Sales Invoice {si.name}, which is still a draft. Submit the invoice and "
+            f"record the payment against it."
+        )
+        frappe.log_error(message, "Razorpay payment on draft invoice")
+        from pms_16.pms_16.tasks import _notify_property_managers
+        _notify_property_managers(
+            subject=f"Payment received on draft invoice {si.name}",
+            document_type="Sales Invoice",
+            document_name=si.name,
+            email_content=message,
+            send_email=True,
+        )
+        return {"status": "invoice_is_draft"}
     if si.docstatus != 1 or flt(si.outstanding_amount) <= 0:
         return {"status": "nothing_outstanding"}
 

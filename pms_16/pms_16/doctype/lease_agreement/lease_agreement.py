@@ -682,6 +682,7 @@ def get_facilities_for_units(units):
     immediately, without waiting for a save."""
     import json
 
+    frappe.has_permission("Lease Agreement", "write", throw=True)
     if isinstance(units, str):
         units = json.loads(units)
 

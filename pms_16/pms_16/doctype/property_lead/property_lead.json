@@ -15,6 +15,7 @@
   "interested_units",
   "source",
   "status",
+  "tenant",
   "section_notes",
   "notes"
  ],
@@ -79,7 +80,16 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Status",
-   "options": "New\nContacted\nQualified\nLost"
+   "options": "New\nContacted\nQualified\nAccepted\nLost"
+  },
+  {
+   "fieldname": "tenant",
+   "fieldtype": "Link",
+   "label": "Tenant",
+   "options": "Tenant",
+   "read_only": 1,
+   "depends_on": "eval:doc.tenant",
+   "description": "Created automatically when the lead is Accepted."
   },
   {
    "collapsible": 1,
@@ -96,7 +106,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-14 12:00:00.000000",
+ "modified": "2026-12-03 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Pms 16",
  "name": "Property Lead",

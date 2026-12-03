@@ -1,5 +1,6 @@
 # Copyright (c) 2026, admin and contributors
 import frappe
+from frappe import _
 from frappe.model.document import Document
 
 
@@ -7,6 +8,36 @@ class PropertyLead(Document):
 
     def validate(self):
         self.validate_units()
+        if self.status == "Accepted" and not self.tenant and not self.phone:
+            frappe.throw(_("Add a Phone number before accepting the lead. It becomes the tenant's mobile number."))
+
+    def on_update(self):
+        if self.status == "Accepted" and not self.tenant:
+            self.create_tenant()
+
+    def create_tenant(self):
+        """An accepted lead becomes a Tenant. Reuse an existing tenant with the
+        same mobile number (Tenant rejects duplicate mobiles) instead of failing."""
+        tenant = frappe.db.get_value("Tenant", {"mobile_no": self.phone}, "name")
+        if tenant:
+            frappe.msgprint(
+                _("Linked existing Tenant {0}, which has the same mobile number.").format(frappe.bold(tenant)),
+                alert=True,
+            )
+        else:
+            doc = frappe.get_doc({
+                "doctype": "Tenant",
+                "full_name": self.lead_name,
+                "mobile_no": self.phone,
+                "email": self.email,
+                "notes": _("Created from Property Lead {0}").format(self.name),
+            }).insert()
+            tenant = doc.name
+            frappe.msgprint(
+                _("Tenant {0} created from this lead.").format(frappe.bold(tenant)),
+                indicator="green", alert=True,
+            )
+        self.db_set("tenant", tenant)
 
     def validate_units(self):
         if self.interested_units and not self.property:

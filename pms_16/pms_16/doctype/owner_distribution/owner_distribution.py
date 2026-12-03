@@ -19,10 +19,16 @@ class OwnerDistribution(Document):
             frappe.get_cached_value("Company", company, "default_bank_account")
             or frappe.get_cached_value("Company", company, "default_cash_account")
         )
+        if not bank_or_cash:
+            frappe.throw(
+                f"Set a Default Bank Account or Default Cash Account on company <b>{company}</b> "
+                f"to pay out owner distributions."
+            )
 
         pe = frappe.get_doc({
             "doctype": "Payment Entry",
             "payment_type": "Pay",
+            "company": company,
             "party_type": "Supplier",
             "party": owner.supplier,
             "paid_from": bank_or_cash,

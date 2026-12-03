@@ -8,6 +8,12 @@ frappe.ui.form.on("Property Lead", {
         }));
     },
 
+    refresh(frm) {
+        if (frm.doc.tenant) {
+            frm.add_custom_button(__("Tenant"), () => frappe.set_route("Form", "Tenant", frm.doc.tenant), __("View"));
+        }
+    },
+
     property(frm) {
         // Units belong to one property — drop any picked under the old one.
         frm.set_value("interested_units", []);

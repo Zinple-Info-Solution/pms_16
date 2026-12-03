@@ -55,6 +55,22 @@ class RentalApplication(Document):
         except Exception:
             frappe.log_error(frappe.get_traceback(), f"Rejection email failed: {self.name}")
 
+    def find_tenant(self):
+        """The applicant's existing Tenant: the one their lead was accepted
+        into, else one with the same mobile or email. Never matched on name
+        alone — two different people can share a name."""
+        if self.lead:
+            tenant = frappe.db.get_value("Property Lead", self.lead, "tenant")
+            if tenant:
+                return tenant
+        if self.applicant_phone:
+            tenant = frappe.db.get_value("Tenant", {"mobile_no": self.applicant_phone}, "name")
+            if tenant:
+                return tenant
+        if self.applicant_email:
+            return frappe.db.get_value("Tenant", {"email": self.applicant_email}, "name")
+        return None
+
     @frappe.whitelist()
     def create_lease(self):
         if self.status != "Approved":
@@ -64,13 +80,17 @@ class RentalApplication(Document):
 
         unit = frappe.get_doc("Unit", self.unit)
 
-        tenant_name = frappe.db.get_value("Tenant", {"full_name": self.applicant_name}, "name")
+        tenant_name = self.find_tenant()
         if not tenant_name:
+            if not self.applicant_phone:
+                frappe.throw(
+                    "Add the applicant's phone number first — it becomes the tenant's mobile number."
+                )
             tenant = frappe.get_doc({
                 "doctype": "Tenant",
                 "full_name": self.applicant_name,
                 "email": self.applicant_email,
-                "mobile_no": self.applicant_phone or "0000000000",
+                "mobile_no": self.applicant_phone,
             })
             tenant.insert(ignore_permissions=True)
             tenant_name = tenant.name

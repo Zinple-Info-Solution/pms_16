@@ -46,7 +46,6 @@ def ensure_item(item_code, item_group="Services"):
 DEPOSIT_ITEM = "Security Deposit"
 
 
-@frappe.whitelist()
 def make_deposit_invoice(lease_name):
     """Invoice the security deposit once, right after lease submission.
     Returns None (not an error) if there's nothing to invoice or it was
@@ -146,6 +145,27 @@ def send_payment_receipt(payment_entry_name):
 
 
 @frappe.whitelist()
+def create_rent_invoice(lease_name, schedule_row=None):
+    """Lease form's "Create > Rent Invoice" button. Whitelisted, so any
+    logged-in user (portal tenants included) can call it: check that the
+    caller may read the lease and create Sales Invoices."""
+    frappe.has_permission("Sales Invoice", "create", throw=True)
+    frappe.get_doc("Lease Agreement", lease_name).check_permission("read")
+    return make_rent_invoice(lease_name, schedule_row)
+
+
+def period_months(lease, due_date):
+    """Whole months billed by the schedule row starting on `due_date`,
+    worked out exactly as generate_rent_schedule() does."""
+    from frappe.utils import add_months, month_diff
+    from pms_16.pms_16.doctype.lease_agreement.lease_agreement import FREQUENCY_MONTHS
+
+    cycle = FREQUENCY_MONTHS.get(lease.billing_frequency or "Monthly", 1)
+    start = getdate(due_date)
+    end = min(add_days(add_months(start, cycle), -1), getdate(lease.end_date))
+    return max(1, min(month_diff(end, start), cycle))
+
+
 def make_rent_invoice(lease_name, schedule_row=None):
     """Create a draft Sales Invoice for the next Pending row of a lease's
     rent schedule (or a specific row). Returns the invoice name."""
@@ -172,8 +192,12 @@ def make_rent_invoice(lease_name, schedule_row=None):
     if row.status != "Pending":
         frappe.throw(f"Schedule row for {row.billing_period} is already {row.status}.")
 
-    monthly_rent = flt(lease.rent_amount) or flt(lease.total_rent)
-    months = flt(row.rent_amount) / monthly_rent if monthly_rent else 1
+    # The schedule row is the source of truth for this cycle's rent: it
+    # carries rent escalations and a negotiated Rent Amount, which the
+    # units' own monthly rents don't. Quantities stay whole months, since
+    # the "Nos" UOM rejects fractions.
+    months = period_months(lease, row.due_date)
+    monthly_rent = flt(row.rent_amount) / months
     cost_center = frappe.db.get_value("Property", lease.building, "cost_center")
 
     # --- Build items ---
@@ -186,7 +210,7 @@ def make_rent_invoice(lease_name, schedule_row=None):
         )
         items.append({
             "item_code": ensure_item(f"Building-{lease.building}"),
-            "qty": months or 1,
+            "qty": months,
             "uom": "Nos",
             "rate": monthly_rent,
             "description": " | ".join(filter(None, [
@@ -202,11 +226,18 @@ def make_rent_invoice(lease_name, schedule_row=None):
     else:
         return_items_built = False
 
-    for unit in (lease.units if not return_items_built else []):
-        rate = flt(unit.monthly_rent) or monthly_rent
+    # Split this cycle's rent across the units in proportion to their own
+    # monthly rents, so the lines add up to the schedule row.
+    rent_units = [] if return_items_built else list(lease.units)
+    unit_total = sum(flt(u.monthly_rent) for u in rent_units)
+    for unit in rent_units:
+        if unit_total:
+            rate = monthly_rent * flt(unit.monthly_rent) / unit_total
+        else:
+            rate = monthly_rent / len(rent_units)
         items.append({
             "item_code": ensure_item(f"Building Unit-{unit.unit_type or 'Apartment'}"),
-            "qty": months or 1,
+            "qty": months,
             "uom": "Nos",
             "rate": rate,
             "description": " | ".join(filter(None, [
@@ -239,7 +270,7 @@ def make_rent_invoice(lease_name, schedule_row=None):
                 continue
             qty, rate, kind = 1, flt(fac.amount), "one time"
         else:
-            qty, rate, kind = (months or 1), flt(fac.amount), "per month"
+            qty, rate, kind = months, flt(fac.amount), "per month"
 
         line_total = flt(rate) * flt(qty)
         facility_total += line_total
@@ -400,7 +431,7 @@ def generate_due_invoices():
         WHERE rs.status = 'Pending'
           AND rs.due_date <= %s
           AND la.docstatus = 1
-          AND la.status = 'Active'
+          AND la.status IN ('Active', 'Notice Given')
         ORDER BY rs.due_date
     """, add_days(today(), 5), as_dict=True)
 
@@ -420,23 +451,30 @@ def generate_due_invoices():
             )
 
 
+LATE_FEE_ITEM = "Late Fee"
+
+
 def apply_late_fees():
-    """Runs daily: scan Pending Rent Schedule rows on Active leases past
-    their rule's grace period and add the fee onto that row's
-    charges_amount/total_amount — which then flows automatically into the
-    "Additional charges" invoice line the next time make_rent_invoice()
-    runs for it. Applied once per row (late_fee_applied guards against
-    re-applying on every daily run)."""
+    """Runs daily: charge the late fee once per overdue Rent Schedule row,
+    on Active / Notice Given leases, once the rule's grace period is over.
+
+    Rows are normally invoiced a few days before they fall due
+    (generate_due_invoices), so an overdue row is usually Invoiced but
+    unpaid: the fee then goes on its own invoice. A row still Pending gets
+    the fee added to its charges, which flow into its rent invoice.
+    late_fee_applied stops the fee being charged again on later runs."""
     rows = frappe.db.sql("""
-        SELECT rs.name, rs.parent AS lease, rs.due_date, rs.charges_amount,
-               rs.total_amount, la.building AS property, la.rent_amount
+        SELECT rs.name, rs.parent AS lease, rs.due_date, rs.billing_period, rs.status,
+               rs.sales_invoice, rs.charges_amount, rs.total_amount,
+               la.building AS property, la.rent_amount, la.customer
         FROM `tabRent Schedule` rs
         INNER JOIN `tabLease Agreement` la ON la.name = rs.parent
-        WHERE rs.status = 'Pending'
+        WHERE rs.status IN ('Pending', 'Invoiced')
           AND rs.late_fee_applied = 0
+          AND rs.due_date < %s
           AND la.docstatus = 1
-          AND la.status = 'Active'
-    """, as_dict=True)
+          AND la.status IN ('Active', 'Notice Given')
+    """, today(), as_dict=True)
 
     for r in rows:
         try:
@@ -456,17 +494,51 @@ def apply_late_fees():
             if fee <= 0:
                 continue
 
+            if r.status == "Pending":
+                frappe.db.set_value("Rent Schedule", r.name, {
+                    "charges_amount": flt(r.charges_amount) + fee,
+                    "total_amount": flt(r.total_amount) + fee,
+                    "late_fee_amount": fee,
+                    "late_fee_applied": 1,
+                })
+                continue
+
+            invoice = _make_late_fee_invoice(r, fee)
             frappe.db.set_value("Rent Schedule", r.name, {
-                "charges_amount": flt(r.charges_amount) + fee,
                 "total_amount": flt(r.total_amount) + fee,
                 "late_fee_amount": fee,
                 "late_fee_applied": 1,
             })
+            email_invoice_to_tenant(invoice)
         except Exception:
             frappe.log_error(
                 frappe.get_traceback(),
                 f"Late fee application failed: {r.lease} / {r.name}",
             )
+
+
+def _make_late_fee_invoice(row, fee):
+    cost_center = frappe.db.get_value("Property", row.property, "cost_center")
+    si = frappe.get_doc({
+        "doctype": "Sales Invoice",
+        "customer": row.customer,
+        "posting_date": today(),
+        "due_date": today(),
+        "ignore_pricing_rule": 1,
+        "items": [{
+            "item_code": ensure_item(LATE_FEE_ITEM),
+            "qty": 1,
+            "uom": "Nos",
+            "rate": fee,
+            "cost_center": cost_center,
+            "custom_lease_agreement": row.lease,
+            "description": f"Late fee — rent for {row.billing_period} was due on {row.due_date}"
+                           + (f" (invoice {row.sales_invoice})" if row.sales_invoice else ""),
+        }],
+        "remarks": f"Late fee for Lease Agreement {row.lease}, period {row.billing_period}",
+    })
+    si.insert(ignore_permissions=True)
+    return si.name
 
 
 def get_late_fee_rule(property_name):
@@ -713,6 +785,11 @@ def settle_security_deposit(settlement):
             frappe.get_cached_value("Company", company, "default_bank_account")
             or frappe.get_cached_value("Company", company, "default_cash_account")
         )
+        if not bank_or_cash:
+            frappe.throw(
+                f"Set a Default Bank Account or Default Cash Account on company "
+                f"<b>{company}</b> to pay out the deposit refund."
+            )
         # payment_type "Pay": paid_from = the source of funds (bank/cash),
         # paid_to = the party's account (here, the deposit liability being
         # drawn down) — matches erpnext.accounts.doctype.payment_entry

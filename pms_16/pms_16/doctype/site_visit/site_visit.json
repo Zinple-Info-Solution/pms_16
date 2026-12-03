@@ -8,7 +8,9 @@
  "field_order": [
   "naming_series",
   "lead",
-  "unit",
+  "lead_name",
+  "property",
+  "units",
   "column_break_main",
   "scheduled_datetime",
   "conducted_by",
@@ -33,11 +35,27 @@
    "reqd": 1
   },
   {
-   "fieldname": "unit",
+   "fieldname": "lead_name",
+   "fieldtype": "Data",
+   "label": "Lead Name",
+   "fetch_from": "lead.lead_name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "property",
    "fieldtype": "Link",
-   "in_list_view": 1,
-   "label": "Unit",
-   "options": "Unit"
+   "label": "Property",
+   "options": "Property",
+   "fetch_from": "lead.property",
+   "in_standard_filter": 1,
+   "fetch_if_empty": 1
+  },
+  {
+   "fieldname": "units",
+   "fieldtype": "Table MultiSelect",
+   "label": "Units",
+   "options": "Site Visit Unit"
   },
   {
    "fieldname": "column_break_main",
@@ -80,7 +98,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-25 12:00:00.000000",
+ "modified": "2026-12-03 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Pms 16",
  "name": "Site Visit",

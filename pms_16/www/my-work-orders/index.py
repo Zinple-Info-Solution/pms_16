@@ -43,6 +43,10 @@ def update_actual_cost(work_order, actual_cost):
     """Portal-safe endpoint: a vendor can only update the actual_cost of a
     Work Order assigned to their own Supplier record."""
     doc = _get_own_work_order(work_order)
+    if doc.purchase_invoice or doc.status == "Closed":
+        frappe.throw("This work order has already been billed or closed; contact the property manager to change the cost.")
+    if frappe.utils.flt(actual_cost) < 0:
+        frappe.throw("Actual cost cannot be negative.")
     doc.actual_cost = actual_cost
     doc.save(ignore_permissions=True)
     return doc.actual_cost
