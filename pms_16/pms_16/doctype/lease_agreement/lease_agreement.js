@@ -21,7 +21,6 @@ frappe.ui.form.on('Lease Agreement', {
                 }, __("Get"));
             }
         }
-        render_facility_summary(frm);
 
         // ---- Send for e-signature (Zoho Sign), if configured ----
         if (frm.doc.docstatus === 0 && !frm.is_new() && frm.doc.esign_status !== "Sent") {
@@ -84,16 +83,6 @@ frappe.ui.form.on('Lease Agreement', {
                 }, __("Create"));
             }
 
-            // Schedule progress in the dashboard
-            const total = (frm.doc.rent_schedule || []).length;
-            const paid  = (frm.doc.rent_schedule || [])
-                .filter(r => r.status === "Paid").length;
-            if (total) {
-                frm.dashboard.add_indicator(
-                    __("Rent collected: {0} / {1} cycles", [paid, total]),
-                    paid === total ? "green" : "orange"
-                );
-            }
         }
     },
 
@@ -715,22 +704,4 @@ function calculate_facility_totals(frm) {
     const rent = flt(frm.doc.rent_amount) || flt(frm.doc.total_rent);
     frm.set_value('net_monthly_amount',
         rent + add_monthly + monthly - flt(frm.doc.discount_per_month));
-
-    render_facility_summary(frm);
-}
-
-function render_facility_summary(frm) {
-    const rows = (frm.doc.facilities || []).filter(f => f.apply);
-    if (!rows.length) return;
-
-    const monthly = rows.filter(f => f.charge_type !== 'One Time')
-                        .reduce((a, f) => a + flt(f.amount), 0);
-    const one_time = rows.filter(f => f.charge_type === 'One Time')
-                         .reduce((a, f) => a + flt(f.amount), 0);
-
-    frm.dashboard.add_indicator(
-        __('Facilities: {0} / month + {1} one time',
-           [format_currency(monthly), format_currency(one_time)]),
-        monthly || one_time ? 'blue' : 'gray'
-    );
 }
