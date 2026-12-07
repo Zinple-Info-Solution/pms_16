@@ -6,6 +6,10 @@ from frappe.utils import flt, getdate, date_diff, today
 from pms_16.pms_16.billing import ensure_item
 from pms_16.pms_16.doctype.lease_agreement.lease_agreement import log_occupancy_event
 from pms_16.pms_16.doctype.unit.unit import sync_unit_listing
+from pms_16.pms_16.doctype.unit_amenity.unit_amenity import get_amenities, validate_amenity_rows
+
+AMENITY_ITEM = "Amenity Damage Charges"
+CHARGEABLE = ("Needs Repair", "Damaged", "Missing")
 
 
 class ServiceApartmentBooking(Document):
@@ -13,6 +17,9 @@ class ServiceApartmentBooking(Document):
     def validate(self):
         self.validate_dates()
         self.set_default_rate()
+        self.set_amenities()
+        validate_amenity_rows(self)
+        self.validate_amenities_locked()
         self.calculate_total()
         self.validate_unit_available()
 
@@ -35,9 +42,128 @@ class ServiceApartmentBooking(Document):
             if monthly:
                 self.rate_per_night = flt(monthly) / 30
 
+    # ------------------------------------------------------------
+    # Amenities
+    # ------------------------------------------------------------
+    def set_amenities(self):
+        """Copy the unit's amenities: on a new booking with an empty table,
+        and again whenever the unit of a not-yet-checked-in booking changes.
+        A duplicated booking starts with blank check-out results."""
+        if self.is_new() and self.status == "Booked":
+            for row in self.amenities or []:
+                row.check_out_condition = None
+                row.charge = 0
+
+        previous = None if self.is_new() else self.get_doc_before_save()
+        unit_changed = previous and previous.unit != self.unit
+        if not self.unit or self.status != "Booked":
+            return
+        if self.amenities and not unit_changed:
+            return
+
+        self.set("amenities", [])
+        for row in get_amenities("Unit", self.unit):
+            if row.condition == "Missing":
+                continue
+            self.append("amenities", {
+                "amenity": row.amenity,
+                "qty": row.qty,
+                "check_in_condition": row.condition,
+                "remarks": row.remarks,
+            })
+
+    def validate_amenities_locked(self):
+        """After check-out the amenity results are final: they were copied to
+        the unit and may already be invoiced."""
+        if self.is_new():
+            return
+        previous = self.get_doc_before_save()
+        if not previous or previous.status not in ("Checked Out", "Cancelled"):
+            return
+
+        def snapshot(doc):
+            return [
+                (r.amenity, r.qty, r.check_in_condition, r.check_out_condition, flt(r.charge))
+                for r in doc.amenities or []
+            ]
+
+        if snapshot(previous) != snapshot(self):
+            frappe.throw(f"Amenities can't be changed after the booking is {previous.status}.")
+
+    def validate_check_out_amenities(self):
+        missing = [str(r.idx) for r in self.amenities or [] if not r.check_out_condition]
+        if missing:
+            frappe.throw(
+                "Fill <b>Check-Out Condition</b> for every amenity before checking out "
+                f"(rows {', '.join(missing)})."
+            )
+
+    def update_unit_amenities(self):
+        """Carry the check-out condition of each amenity back to the Unit, so
+        the next guest (and maintenance) sees what is damaged or missing."""
+        if not (self.unit and self.amenities):
+            return
+        unit = frappe.get_doc("Unit", self.unit)
+        result = {r.amenity: r for r in self.amenities if r.check_out_condition}
+        changed = False
+        for row in unit.amenities or []:
+            r = result.get(row.amenity)
+            if not r or row.condition == r.check_out_condition:
+                continue
+            row.condition = r.check_out_condition
+            if r.check_out_condition != "Good":
+                row.remarks = f"{r.check_out_condition} at check-out of {self.name}"
+            changed = True
+        if changed:
+            unit.flags.ignore_permissions = True
+            unit.save()
+
+    def amenity_invoice_items(self):
+        return [
+            {
+                "item_code": ensure_item(AMENITY_ITEM),
+                "qty": 1,
+                "uom": "Nos",
+                "rate": flt(r.charge),
+                "description": (
+                    f"{r.amenity} x {r.qty} — {r.check_out_condition or 'charge'}"
+                    + (f" ({r.remarks})" if r.remarks else "")
+                    + f" — booking {self.name}"
+                ),
+            }
+            for r in self.amenities or []
+            if flt(r.charge) > 0
+        ]
+
+    def make_amenity_invoice(self):
+        """The stay was invoiced before check-out: bill the amenity charges on
+        their own invoice."""
+        items = self.amenity_invoice_items()
+        if not items or self.amenity_invoice or not self.customer:
+            return
+        si = frappe.get_doc({
+            "doctype": "Sales Invoice",
+            "customer": self.customer,
+            "posting_date": today(),
+            "due_date": today(),
+            "ignore_pricing_rule": 1,
+            "items": items,
+            "remarks": f"Amenity charges — Service Apartment Booking: {self.name}\nGuest: {self.guest}",
+        })
+        si.insert(ignore_permissions=True)
+        self.db_set("amenity_invoice", si.name)
+        frappe.msgprint(
+            f"Amenity charges invoice <b>{si.name}</b> created (draft).",
+            indicator="orange", alert=True,
+        )
+
+    # ------------------------------------------------------------
     def calculate_total(self):
+        self.amenity_charges = sum(flt(r.charge) for r in self.amenities or [])
         base = flt(self.rate_per_night) * (self.no_of_nights or 0)
-        self.total_amount = base + flt(self.extra_charges) - flt(self.discount_amount)
+        self.total_amount = (
+            base + flt(self.extra_charges) + flt(self.amenity_charges) - flt(self.discount_amount)
+        )
         if self.total_amount < 0:
             frappe.throw("Discount cannot be more than the booking amount.")
 
@@ -101,11 +227,16 @@ class ServiceApartmentBooking(Document):
 
     @frappe.whitelist()
     def check_out_guest(self):
+        self.reload()  # act on what is saved, not on unsaved edits in the form
         if self.status != "Checked In":
             frappe.throw(f"Cannot check out: booking is {self.status}.")
+        self.validate_check_out_amenities()
 
         self._release_unit()
+        self.update_unit_amenities()
         self.db_set("status", "Checked Out")
+        if self.sales_invoice:
+            self.make_amenity_invoice()
         frappe.msgprint("Guest checked out. Unit released.",
                         indicator="green", alert=True)
 
@@ -139,6 +270,10 @@ class ServiceApartmentBooking(Document):
                 f"({self.no_of_nights} nights)"
             ),
         }]
+        if self.status == "Checked Out":
+            # Before check-out the charges aren't final; check-out bills
+            # them on a separate invoice instead.
+            items += self.amenity_invoice_items()
         if flt(self.extra_charges):
             items.append({
                 "item_code": ensure_item("PMS Additional Charges"),

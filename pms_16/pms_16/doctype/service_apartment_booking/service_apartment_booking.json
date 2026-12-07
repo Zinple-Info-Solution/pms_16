@@ -22,42 +22,191 @@
   "column_break_amt",
   "discount_amount",
   "total_amount",
+  "section_amenities",
+  "amenities",
+  "amenity_charges",
   "section_invoice",
   "sales_invoice",
+  "amenity_invoice",
   "notes"
  ],
  "fields": [
-  {"fieldname": "naming_series", "fieldtype": "Select", "label": "Series", "options": "SAB-.YYYY.-.MM.-.####"},
-  {"fieldname": "guest", "fieldtype": "Link", "in_list_view": 1, "label": "Guest (Tenant)", "options": "Tenant", "reqd": 1},
-  {"fetch_from": "guest.customer", "fieldname": "customer", "fieldtype": "Link", "label": "Customer", "options": "Customer", "read_only": 1},
-  {"fieldname": "building", "fieldtype": "Link", "in_list_view": 1, "in_standard_filter": 1, "label": "Building", "options": "Property", "reqd": 1},
-  {"fieldname": "unit", "fieldtype": "Link", "in_list_view": 1, "label": "Unit", "options": "Unit", "reqd": 1},
-  {"fieldname": "column_break_main", "fieldtype": "Column Break"},
-  {"default": "Booked", "fieldname": "status", "fieldtype": "Select", "in_list_view": 1, "in_standard_filter": 1, "label": "Status", "options": "Booked\nChecked In\nChecked Out\nCancelled", "read_only": 1},
-  {"fieldname": "check_in", "fieldtype": "Datetime", "label": "Check In", "reqd": 1},
-  {"fieldname": "check_out", "fieldtype": "Datetime", "label": "Check Out", "reqd": 1},
-  {"fieldname": "no_of_nights", "fieldtype": "Int", "label": "No of Nights", "read_only": 1},
-  {"fieldname": "section_amounts", "fieldtype": "Section Break", "label": "Amounts"},
-  {"description": "Auto-suggested from unit monthly rent / 30 if left 0", "fieldname": "rate_per_night", "fieldtype": "Currency", "label": "Rate per Night", "reqd": 1},
-  {"fieldname": "extra_charges", "fieldtype": "Currency", "label": "Extra Charges", "description": "Cleaning, breakfast, etc."},
-  {"fieldname": "column_break_amt", "fieldtype": "Column Break"},
-  {"fieldname": "discount_amount", "fieldtype": "Currency", "label": "Discount"},
-  {"fieldname": "total_amount", "fieldtype": "Currency", "in_list_view": 1, "label": "Total Amount", "read_only": 1},
-  {"collapsible": 1, "fieldname": "section_invoice", "fieldtype": "Section Break", "label": "Billing"},
-  {"fieldname": "sales_invoice", "fieldtype": "Link", "label": "Sales Invoice", "no_copy": 1, "options": "Sales Invoice", "read_only": 1},
-  {"fieldname": "notes", "fieldtype": "Small Text", "label": "Notes"}
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "SAB-.YYYY.-.MM.-.####"
+  },
+  {
+   "fieldname": "guest",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Guest (Tenant)",
+   "options": "Tenant",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "guest.customer",
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "options": "Customer",
+   "read_only": 1
+  },
+  {
+   "fieldname": "building",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Building",
+   "options": "Property",
+   "reqd": 1
+  },
+  {
+   "fieldname": "unit",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Unit",
+   "options": "Unit",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Booked",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Booked\nChecked In\nChecked Out\nCancelled",
+   "read_only": 1
+  },
+  {
+   "fieldname": "check_in",
+   "fieldtype": "Datetime",
+   "label": "Check In",
+   "reqd": 1
+  },
+  {
+   "fieldname": "check_out",
+   "fieldtype": "Datetime",
+   "label": "Check Out",
+   "reqd": 1
+  },
+  {
+   "fieldname": "no_of_nights",
+   "fieldtype": "Int",
+   "label": "No of Nights",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_amounts",
+   "fieldtype": "Section Break",
+   "label": "Amounts"
+  },
+  {
+   "description": "Auto-suggested from unit monthly rent / 30 if left 0",
+   "fieldname": "rate_per_night",
+   "fieldtype": "Currency",
+   "label": "Rate per Night",
+   "reqd": 1
+  },
+  {
+   "fieldname": "extra_charges",
+   "fieldtype": "Currency",
+   "label": "Extra Charges",
+   "description": "Cleaning, breakfast, etc."
+  },
+  {
+   "fieldname": "column_break_amt",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "discount_amount",
+   "fieldtype": "Currency",
+   "label": "Discount"
+  },
+  {
+   "fieldname": "total_amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Total Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_amenities",
+   "fieldtype": "Section Break",
+   "label": "Amenities",
+   "collapsible": 0
+  },
+  {
+   "fieldname": "amenities",
+   "fieldtype": "Table",
+   "label": "Amenities",
+   "options": "Booking Amenity",
+   "description": "Filled from the unit. Record each item's condition at check-in and check-out; a Damaged or Missing item gets a charge."
+  },
+  {
+   "fieldname": "amenity_charges",
+   "fieldtype": "Currency",
+   "label": "Amenity Charges",
+   "read_only": 1,
+   "description": "Total of the Charge column. Added to the booking total."
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_invoice",
+   "fieldtype": "Section Break",
+   "label": "Billing"
+  },
+  {
+   "fieldname": "sales_invoice",
+   "fieldtype": "Link",
+   "label": "Sales Invoice",
+   "no_copy": 1,
+   "options": "Sales Invoice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amenity_invoice",
+   "fieldtype": "Link",
+   "label": "Amenity Charges Invoice",
+   "options": "Sales Invoice",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Made at check-out when the stay was already invoiced and amenities were charged."
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-07-13 10:00:00.000000",
+ "modified": "2026-12-07 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Pms 16",
  "name": "Service Apartment Booking",
  "naming_rule": "By \"Naming Series\" field",
  "owner": "Administrator",
  "permissions": [
-  {"create": 1, "delete": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "System Manager", "share": 1, "write": 1}
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
  ],
  "row_format": "Dynamic",
  "search_fields": "guest,building,unit",

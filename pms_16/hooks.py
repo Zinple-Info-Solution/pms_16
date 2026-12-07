@@ -5,8 +5,11 @@ app_description = "APP FOR Property Management System"
 app_email = "akshayr@zinplemail.com"
 app_license = "mit"
 
-# A new site gets the Work Order Workflow (patches are skipped on install)
-after_install = "pms_16.patches.v16_2.create_work_order_workflow.execute"
+# A new site gets these too (patches are skipped on install)
+after_install = [
+    "pms_16.patches.v16_2.create_work_order_workflow.execute",
+    "pms_16.patches.v16_2.create_default_amenities.execute",
+]
 
 # Apps screen (Frappe v16 desk)
 add_to_apps_screen = [

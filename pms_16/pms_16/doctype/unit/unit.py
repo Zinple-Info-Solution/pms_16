@@ -2,11 +2,26 @@
 import frappe
 from frappe.model.document import Document
 
+from pms_16.pms_16.doctype.unit_amenity.unit_amenity import get_amenities, validate_amenity_rows
+
 
 class Unit(Document):
 
+    def before_insert(self):
+        self.copy_template_amenities()
+
     def validate(self):
         self.calculate_facility_monthly_total()
+        validate_amenity_rows(self)
+
+    def copy_template_amenities(self):
+        """A new unit starts with its Unit Template's amenities."""
+        if self.get("amenities") or not self.unit_template:
+            return
+        for row in get_amenities("Unit Template", self.unit_template):
+            self.append("amenities", {
+                "amenity": row.amenity, "qty": row.qty, "condition": "Good", "remarks": row.remarks,
+            })
 
     def calculate_facility_monthly_total(self):
         total = 0

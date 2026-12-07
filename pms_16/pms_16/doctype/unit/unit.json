@@ -24,6 +24,8 @@
   "section_facilities",
   "facilities",
   "facility_monthly_total",
+  "section_amenities",
+  "amenities",
   "section_inventory",
   "inventory_condition",
   "source_row"
@@ -138,6 +140,19 @@
    "read_only": 1
   },
   {
+   "fieldname": "section_amenities",
+   "fieldtype": "Section Break",
+   "label": "Amenities",
+   "collapsible": 0
+  },
+  {
+   "fieldname": "amenities",
+   "fieldtype": "Table",
+   "label": "Amenities",
+   "options": "Unit Amenity",
+   "description": "Furniture and appliances in this unit (bed, fridge, TV \u2026). Filled from the Unit Template when the unit is created."
+  },
+  {
    "collapsible": 1,
    "fieldname": "section_inventory",
    "fieldtype": "Section Break",
@@ -161,7 +176,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-25 12:00:00.000000",
+ "modified": "2026-12-07 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Pms 16",
  "name": "Unit",

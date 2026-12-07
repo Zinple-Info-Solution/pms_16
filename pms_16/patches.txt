@@ -31,3 +31,4 @@ pms_16.patches.v2_12.lead_single_property_multi_unit
 pms_16.patches.v2_13.create_default_checklist_template
 pms_16.patches.v16_1.site_visit_multiple_units
 pms_16.patches.v16_2.create_work_order_workflow
+pms_16.patches.v16_2.create_default_amenities

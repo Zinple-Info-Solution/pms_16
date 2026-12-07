@@ -9,6 +9,18 @@ frappe.ui.form.on('Unit', {
         frm.set_query('facilities', 'facilities', () => {
             return { filters: { is_active: 1 } };
         });
+        frm.set_query('amenity', 'amenities', () => ({ filters: { is_active: 1 } }));
+    },
+
+    unit_template(frm) {
+        // Offer the template's amenities when the unit has none yet
+        if (!frm.doc.unit_template || (frm.doc.amenities || []).length) return;
+        frappe.db.get_doc('Unit Template', frm.doc.unit_template).then(t => {
+            (t.amenities || []).forEach(a => frm.add_child('amenities', {
+                amenity: a.amenity, qty: a.qty, condition: 'Good', remarks: a.remarks,
+            }));
+            frm.refresh_field('amenities');
+        });
     },
 
     refresh(frm) {
