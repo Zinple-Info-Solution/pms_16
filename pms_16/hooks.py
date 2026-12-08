@@ -9,7 +9,12 @@ app_license = "mit"
 after_install = [
     "pms_16.patches.v16_2.create_work_order_workflow.execute",
     "pms_16.patches.v16_2.create_default_amenities.execute",
+    "pms_16.pms_16.workspace_sync.reset_pms_workspace",
 ]
+
+# Every migrate resets the PMS workspace + sidebar to the version in git,
+# so all sites look the same even if someone edited them in the UI.
+after_migrate = ["pms_16.pms_16.workspace_sync.reset_pms_workspace"]
 
 # Apps screen (Frappe v16 desk)
 add_to_apps_screen = [
