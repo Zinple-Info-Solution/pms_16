@@ -600,21 +600,49 @@ DEPOSIT_LIABILITY_ACCOUNT_NAME = "Tenant Security Deposits"
 
 
 def on_move_out(doc, method=None):
-    """Move Out doc_event (on_submit): put the unit into make-ready, create
-    the cleaning/repair work order, and draft a Security Deposit
-    Settlement (pre-filled by comparing this checklist against the
-    original Move In) so the deposit refund/deduction flow can proceed."""
-    frappe.db.set_value("Unit", doc.unit, "status", "Under Maintenance")
-    _create_make_ready_work_order(doc)
+    """Move Out doc_event (on_submit): put each unit into make-ready with
+    its own cleaning/repair work order. The deposit belongs to the whole
+    lease, so its Security Deposit Settlement is drafted only once the last
+    unit of the lease has moved out, pre-filled by comparing every Move Out
+    checklist of the lease against the original Move In."""
+    from pms_16.pms_16.doctype.move_in.move_in import get_unit_ids
+    from pms_16.pms_16.doctype.move_out.move_out import get_units_still_on_lease
+
+    for row in doc.units or []:
+        frappe.db.set_value("Unit", row.unit, "status", "Under Maintenance")
+        row.db_set("work_order", _create_make_ready_work_order(doc, row.unit))
+
+    remaining = get_units_still_on_lease(doc.lease)
+    if remaining:
+        frappe.msgprint(
+            f"Units <b>{', '.join(get_unit_ids(doc))}</b> moved out. "
+            f"<b>{', '.join(remaining)}</b> still on the lease, so the deposit is settled "
+            f"when the last unit moves out. The lease still bills its full rent; amend it "
+            f"if the rent should drop.",
+            indicator="blue",
+        )
+        return
 
     if doc.settlement:
         return
+    existing = frappe.db.get_value(
+        "Security Deposit Settlement", {"lease": doc.lease, "docstatus": ["<", 2]}, "name"
+    )
+    if existing:
+        doc.db_set("settlement", existing)
+        return
 
+    move_outs = [
+        frappe.get_doc("Move Out", name)
+        for name in frappe.get_all(
+            "Move Out", filters={"lease": doc.lease, "docstatus": 1}, pluck="name", order_by="creation"
+        )
+    ]
     settlement = frappe.get_doc({
         "doctype": "Security Deposit Settlement",
         "lease": doc.lease,
         "move_out": doc.name,
-        "deductions": _suggest_deductions_from_inspection_diff(doc),
+        "deductions": _suggest_deductions_from_inspection_diff(move_outs),
     })
     settlement.insert(ignore_permissions=True)
     doc.db_set("settlement", settlement.name)
@@ -625,58 +653,61 @@ def on_move_out(doc, method=None):
     )
 
 
-def _create_make_ready_work_order(move_out):
-    property_name = frappe.db.get_value("Unit", move_out.unit, "property")
-    frappe.get_doc({
+def _create_make_ready_work_order(move_out, unit):
+    property_name = frappe.db.get_value("Unit", unit, "property")
+    work_order = frappe.get_doc({
         "doctype": "Work Order",
         "property": property_name,
-        "unit": move_out.unit,
+        "unit": unit,
         "priority": "Medium",
-        "description": f"Make-ready cleaning/repairs after move-out ({move_out.name})",
+        "description": f"Make-ready cleaning/repairs of {unit} after move-out ({move_out.name})",
         "is_make_ready": 1,
     }).insert(ignore_permissions=True)
+    return work_order.name
 
 
-def _suggest_deductions_from_inspection_diff(move_out):
-    """Compare this Move Out's condition checklist against the matching
-    Move In (same unit, on this lease or the one it renewed) and suggest a deduction row (amount left
-    at 0, for staff to fill in) for every item whose condition got worse.
-    Never auto-approved — the Settlement stays a draft the Property
-    Manager reviews and edits before submitting."""
+def _suggest_deductions_from_inspection_diff(move_outs):
+    """Compare the Move Out checklists against the Move In of the same unit
+    (on this lease or the one it renewed) and suggest a deduction row
+    (amount left at 0, for staff to fill in) for every item whose condition
+    got worse. Never auto-approved — the Settlement stays a draft the
+    Property Manager reviews and edits before submitting."""
     from pms_16.pms_16.doctype.lease_agreement.lease_agreement import get_lease_chain
 
+    if not move_outs:
+        return []
     move_ins = frappe.get_all(
         "Move In",
-        filters={"lease": ["in", get_lease_chain(move_out.lease)], "unit": move_out.unit, "docstatus": 1},
-        order_by="creation desc",
-        limit=1,
+        filters={"lease": ["in", get_lease_chain(move_outs[0].lease)], "docstatus": 1},
+        order_by="creation asc",
         pluck="name",
     )
-    if not move_ins:
-        return []
-    move_in_name = move_ins[0]
-
-    condition_rank = {"Good": 0, "Fair": 1, "Damaged": 2, "Missing": 3}
-    move_in_items = {
-        row.item: row
+    # (unit, item) -> condition at move-in; a later Move In wins
+    before = {}
+    if move_ins:
         for row in frappe.get_all(
             "Move In Checklist Item",
-            filters={"parent": move_in_name, "parenttype": "Move In"},
-            fields=["item", "condition"],
-        )
-    }
+            filters={"parent": ["in", move_ins], "parenttype": "Move In"},
+            fields=["parent", "unit", "item", "condition"],
+        ):
+            before.setdefault(row.parent, {})[(row.unit, row.item)] = row.condition
+    move_in_condition = {}
+    for name in move_ins:
+        move_in_condition.update(before.get(name, {}))
 
+    condition_rank = {"Good": 0, "Fair": 1, "Damaged": 2, "Missing": 3}
     suggestions = []
-    for row in move_out.condition_checklist or []:
-        before = move_in_items.get(row.item)
-        if not before:
-            continue
-        if condition_rank.get(row.condition, 0) > condition_rank.get(before.condition, 0):
-            suggestions.append({
-                "reason": f"{row.item}: {before.condition} at move-in -> {row.condition} at move-out",
-                "deduction_type": "Damage",
-                "amount": 0,
-            })
+    for move_out in move_outs:
+        for row in move_out.condition_checklist or []:
+            was = move_in_condition.get((row.unit, row.item))
+            if not was:
+                continue
+            if condition_rank.get(row.condition, 0) > condition_rank.get(was, 0):
+                suggestions.append({
+                    "reason": f"{row.unit} · {row.item}: {was} at move-in -> {row.condition} at move-out",
+                    "deduction_type": "Damage",
+                    "amount": 0,
+                })
     return suggestions
 
 

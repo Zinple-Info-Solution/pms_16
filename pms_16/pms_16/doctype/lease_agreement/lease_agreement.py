@@ -582,27 +582,24 @@ def make_renewal(lease_name, rent_increase_percent=0, start_date=None, end_date=
 # ------------------------------------------------------------
 @frappe.whitelist()
 def make_move_in(lease_name, unit=None):
-    """Create a draft Move In for a submitted lease. If the lease has a
-    single unit, it's pre-filled; multi-unit leases require the caller to
-    pass `unit`."""
+    """Create a draft Move In for a submitted lease with every unit that
+    hasn't moved in yet (or just `unit`). Remove rows for units moving in
+    on another day."""
+    from pms_16.pms_16.doctype.move_in.move_in import get_default_checklist_template, get_units_on_docs
+
     lease = frappe.get_doc("Lease Agreement", lease_name)
     if lease.docstatus != 1:
         frappe.throw("Only a submitted lease can have a Move In recorded.")
 
-    if not unit:
-        if len(lease.units) != 1:
-            frappe.throw(
-                "This lease has more than one unit — please specify which "
-                "unit is moving in."
-            )
-        unit = lease.units[0].unit_id
-
-    from pms_16.pms_16.doctype.move_in.move_in import get_default_checklist_template
+    moved_in = get_units_on_docs("Move In", get_lease_chain(lease.name))
+    units = [unit] if unit else [r.unit_id for r in lease.units if r.unit_id and r.unit_id not in moved_in]
+    if not units:
+        frappe.throw("Every unit of this lease has already moved in.")
 
     move_in = frappe.get_doc({
         "doctype": "Move In",
         "lease": lease.name,
-        "unit": unit,
+        "units": [{"unit": u} for u in units],
         "tenant": lease.tenant,
         "move_in_date": lease.start_date,
         "checklist_template": get_default_checklist_template(),
@@ -610,7 +607,7 @@ def make_move_in(lease_name, unit=None):
     move_in.insert()
 
     frappe.msgprint(
-        f"Move In <b>{move_in.name}</b> created. Review and submit it.",
+        f"Move In <b>{move_in.name}</b> created for {', '.join(units)}. Review and submit it.",
         indicator="green",
     )
     return move_in.name
@@ -621,50 +618,64 @@ def make_move_in(lease_name, unit=None):
 # ------------------------------------------------------------
 @frappe.whitelist()
 def make_move_out(lease_name, unit=None):
-    """Create a draft Move Out for a submitted lease, mirroring the
-    make_renewal() pattern. If the lease has a single unit, it's
-    pre-filled; multi-unit leases require the caller to pass `unit`."""
+    """Create a draft Move Out for a submitted lease with every unit not
+    already on a Move Out (or just `unit`). Remove rows for units that
+    stay; they can move out later on their own Move Out."""
+    from pms_16.pms_16.doctype.move_in.move_in import get_default_checklist_template, get_units_on_docs
+
     lease = frappe.get_doc("Lease Agreement", lease_name)
     if lease.docstatus != 1:
         frappe.throw("Only a submitted lease can be moved out.")
 
-    if not unit:
-        if len(lease.units) != 1:
-            frappe.throw(
-                "This lease has more than one unit — please specify which "
-                "unit is moving out."
-            )
-        unit = lease.units[0].unit_id
+    leaving = get_units_on_docs("Move Out", [lease.name], docstatus=(0, 1))
+    units = [unit] if unit else [r.unit_id for r in lease.units if r.unit_id and r.unit_id not in leaving]
+    if not units:
+        frappe.throw("Every unit of this lease is already on a Move Out.")
 
     move_out = frappe.get_doc({
         "doctype": "Move Out",
         "lease": lease.name,
-        "unit": unit,
+        "units": [{"unit": u} for u in units],
         "tenant": lease.tenant,
         "move_out_date": lease.end_date,
     })
     # Check the same items the tenant moved in with, starting from their
     # move-in condition, so the deposit settlement compares like with like.
-    move_in = frappe.db.get_value(
+    move_ins = frappe.get_all(
         "Move In",
-        {"lease": ["in", get_lease_chain(lease.name)], "unit": unit, "docstatus": 1},
-        ["name", "checklist_template"], as_dict=True, order_by="creation desc",
+        filters={"lease": ["in", get_lease_chain(lease.name)], "docstatus": 1},
+        fields=["name", "checklist_template"],
+        order_by="creation desc",
     )
-    if move_in:
-        move_out.checklist_template = move_in.checklist_template
-        for row in frappe.get_all(
-            "Move In Checklist Item",
-            filters={"parent": move_in.name, "parenttype": "Move In"},
-            fields=["item", "condition"], order_by="idx",
-        ):
-            move_out.append("condition_checklist", row)
-    else:
-        from pms_16.pms_16.doctype.move_in.move_in import get_default_checklist_template
-        move_out.checklist_template = get_default_checklist_template()
+    without_move_in = []
+    for unit_id in units:
+        for move_in in move_ins:
+            rows = frappe.get_all(
+                "Move In Checklist Item",
+                filters={"parent": move_in.name, "parenttype": "Move In", "unit": unit_id},
+                fields=["unit", "item", "condition"], order_by="idx",
+            )
+            if rows:
+                move_out.checklist_template = move_out.checklist_template or move_in.checklist_template
+                for row in rows:
+                    move_out.append("condition_checklist", row)
+                break
+        else:
+            without_move_in.append(unit_id)
+    move_out.checklist_template = move_out.checklist_template or get_default_checklist_template()
+    if move_out.checklist_template and without_move_in:
+        items = frappe.get_all(
+            "Inspection Template Item",
+            filters={"parent": move_out.checklist_template, "parenttype": "Inspection Template"},
+            pluck="item_name", order_by="idx",
+        )
+        for unit_id in without_move_in:
+            for item in items:
+                move_out.append("condition_checklist", {"unit": unit_id, "item": item, "condition": "Good"})
     move_out.insert()
 
     frappe.msgprint(
-        f"Move Out <b>{move_out.name}</b> created. Review and submit it.",
+        f"Move Out <b>{move_out.name}</b> created for {', '.join(units)}. Review and submit it.",
         indicator="green",
     )
     return move_out.name

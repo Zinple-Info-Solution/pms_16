@@ -1,6 +1,7 @@
 # Copyright (c) 2026, admin and contributors
 import frappe
 from frappe.model.document import Document
+from frappe.model.naming import make_autoname
 from frappe.utils import flt, getdate, date_diff, today
 
 from pms_16.pms_16.billing import ensure_item
@@ -253,12 +254,21 @@ class ServiceApartmentBooking(Document):
     def make_invoice(self):
         if self.sales_invoice:
             frappe.throw(f"Invoice <b>{self.sales_invoice}</b> already exists.")
+        self.check_customer()
+        return make_sales_invoice(
+            self.customer, self.invoice_items(), flt(self.discount_amount),
+            f"Service Apartment Booking: {self.name}\nGuest: {self.guest}", [self],
+        )
+
+    def check_customer(self):
         if not self.customer:
             frappe.throw(
                 f"Guest <b>{self.guest}</b> has no linked Customer. "
                 f"Open and save the Tenant once, then reload this booking."
             )
 
+    def invoice_items(self):
+        """Stay, amenity charges (once checked out) and extra charges."""
         items = [{
             "item_code": ensure_item("Service Apartment Stay"),
             "qty": self.no_of_nights or 1,
@@ -282,21 +292,7 @@ class ServiceApartmentBooking(Document):
                 "rate": flt(self.extra_charges),
                 "description": f"Extra charges — booking {self.name}",
             })
-
-        si = frappe.get_doc({
-            "doctype": "Sales Invoice",
-            "customer": self.customer,
-            "posting_date": today(),
-            "due_date": today(),
-            "ignore_pricing_rule": 1,
-            "items": items,
-            "apply_discount_on": "Net Total",
-            "discount_amount": flt(self.discount_amount),
-            "remarks": f"Service Apartment Booking: {self.name}\nGuest: {self.guest}",
-        })
-        si.insert(ignore_permissions=True)
-        self.db_set("sales_invoice", si.name)
-        return si.name
+        return items
 
     def _release_unit(self):
         if self.unit and frappe.db.exists("Unit", self.unit):
@@ -307,3 +303,107 @@ class ServiceApartmentBooking(Document):
             })
             sync_unit_listing(self.unit, "Vacant")
             log_occupancy_event(self.unit, "Vacated", booking=self.name)
+
+
+def make_sales_invoice(customer, items, discount, remarks, bookings):
+    si = frappe.get_doc({
+        "doctype": "Sales Invoice",
+        "customer": customer,
+        "posting_date": today(),
+        "due_date": today(),
+        "ignore_pricing_rule": 1,
+        "items": items,
+        "apply_discount_on": "Net Total",
+        "discount_amount": discount,
+        "remarks": remarks,
+    })
+    si.insert(ignore_permissions=True)
+    for booking in bookings:
+        booking.db_set("sales_invoice", si.name)
+    return si.name
+
+
+# ------------------------------------------------------------
+# Group bookings: several units for one guest
+# ------------------------------------------------------------
+@frappe.whitelist()
+def book_multiple_units(guest, building, check_in, check_out, units, rate_per_night=0, notes=None):
+    """One booking per unit, all for the same guest and dates, tied together
+    by a Group Booking reference. All or nothing: if one unit can't be
+    booked (overlap, active lease, ...) none of them is."""
+    frappe.has_permission("Service Apartment Booking", "create", throw=True)
+    units = frappe.parse_json(units) if isinstance(units, str) else units
+    units = list(dict.fromkeys(u for u in units or [] if u))
+    if not units:
+        frappe.throw("Pick at least one unit.")
+
+    group = make_autoname("SAB-GRP-.YYYY.-.####") if len(units) > 1 else None
+    names = []
+    for unit in units:
+        if frappe.db.get_value("Unit", unit, "property") != building:
+            frappe.throw(f"Unit <b>{unit}</b> is not in <b>{building}</b>.")
+        booking = frappe.get_doc({
+            "doctype": "Service Apartment Booking",
+            "guest": guest,
+            "building": building,
+            "unit": unit,
+            "check_in": check_in,
+            "check_out": check_out,
+            "rate_per_night": flt(rate_per_night),
+            "booking_group": group,
+            "notes": notes,
+        })
+        booking.insert()
+        names.append(booking.name)
+    return {"group": group, "bookings": names}
+
+
+@frappe.whitelist()
+def make_group_invoice(booking_group):
+    """One Sales Invoice for every booking of the group that is checked in
+    or out and not invoiced yet."""
+    if not booking_group:
+        frappe.throw("This booking is not part of a group.")
+    bookings = [
+        frappe.get_doc("Service Apartment Booking", name)
+        for name in frappe.get_all(
+            "Service Apartment Booking",
+            filters={
+                "booking_group": booking_group,
+                "status": ["in", ["Checked In", "Checked Out"]],
+                "sales_invoice": ["is", "not set"],
+            },
+            pluck="name",
+            order_by="unit asc",
+        )
+    ]
+    if not bookings:
+        frappe.throw(
+            f"Group <b>{booking_group}</b> has no checked-in or checked-out booking left to invoice."
+        )
+    for booking in bookings:
+        booking.check_permission("write")
+        booking.check_customer()
+    customers = {b.customer for b in bookings}
+    if len(customers) > 1:
+        frappe.throw("The bookings of this group belong to different customers; invoice them one by one.")
+
+    items = [item for b in bookings for item in b.invoice_items()]
+    discount = sum(flt(b.discount_amount) for b in bookings)
+    remarks = (
+        f"Group booking {booking_group}: {', '.join(b.name for b in bookings)}\n"
+        f"Guest: {bookings[0].guest}"
+    )
+    name = make_sales_invoice(bookings[0].customer, items, discount, remarks, bookings)
+
+    left_out = frappe.get_all(
+        "Service Apartment Booking",
+        filters={"booking_group": booking_group, "status": "Booked"},
+        pluck="name",
+    )
+    if left_out:
+        frappe.msgprint(
+            f"Not on this invoice (not checked in yet): <b>{', '.join(left_out)}</b>.",
+            indicator="orange",
+        )
+    return name

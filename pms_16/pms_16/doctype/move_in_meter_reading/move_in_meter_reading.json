@@ -5,16 +5,50 @@
  "doctype": "DocType",
  "editable_grid": 1,
  "engine": "InnoDB",
- "field_order": ["meter_type", "reading", "remarks"],
+ "field_order": [
+  "unit",
+  "meter_type",
+  "reading",
+  "remarks"
+ ],
  "fields": [
-  {"fieldname": "meter_type", "fieldtype": "Select", "in_list_view": 1, "label": "Meter Type", "options": "Electricity\nWater\nGas\nOther", "reqd": 1},
-  {"fieldname": "reading", "fieldtype": "Float", "in_list_view": 1, "label": "Reading", "reqd": 1},
-  {"fieldname": "remarks", "fieldtype": "Data", "in_list_view": 1, "label": "Remarks"}
+  {
+   "fieldname": "unit",
+   "fieldtype": "Link",
+   "label": "Unit",
+   "options": "Unit",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "meter_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Meter Type",
+   "options": "Electricity\nWater\nGas\nOther",
+   "reqd": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "reading",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Reading",
+   "reqd": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Remarks",
+   "columns": 4
+  }
  ],
  "grid_page_length": 50,
  "istable": 1,
  "links": [],
- "modified": "2026-09-25 12:00:00.000000",
+ "modified": "2026-12-08 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Pms 16",
  "name": "Move In Meter Reading",

@@ -1300,6 +1300,165 @@
 	background: var(--fin-indigo) !important;
 }
 
+/* ---------- lease renewals ------------------------------------------- */
+.pms-fin .fin-panel-renewals,
+.pms-fin .fin-panel-pipeline {
+	box-shadow: var(--fin-shadow);
+}
+
+.pms-fin .fin-renew-all {
+	font-size: var(--text-sm, 12px);
+	font-weight: 600;
+	color: var(--fin-green-dark);
+	white-space: nowrap;
+	text-decoration: none;
+}
+
+.pms-fin .fin-renew-scroll {
+	overflow-x: auto;
+	margin-top: 10px;
+}
+
+.pms-fin .fin-renew-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: var(--text-sm, 12px);
+}
+
+.pms-fin .fin-renew-table th {
+	text-align: left;
+	font-weight: 500;
+	color: var(--fin-mute);
+	padding: 6px 8px;
+	border-bottom: 1px solid var(--fin-line);
+	white-space: nowrap;
+}
+
+.pms-fin .fin-renew-table td {
+	padding: 9px 8px;
+	border-bottom: 1px solid var(--fin-line);
+	white-space: nowrap;
+	vertical-align: middle;
+}
+
+.pms-fin .fin-renew-table tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+.pms-fin .fin-renew-table tbody tr:hover td {
+	background: var(--fin-track);
+}
+
+.pms-fin .fin-renew-table a {
+	color: inherit;
+	font-weight: 600;
+}
+
+.pms-fin .fin-renew-table .fin-renew-tenant,
+.pms-fin .fin-renew-table .fin-renew-units {
+	max-width: 160px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.pms-fin .fin-renew-table .fin-renew-rent {
+	text-align: right;
+}
+
+.pms-fin .fin-renew-days.is-urgent {
+	color: var(--fin-rose);
+	font-weight: 600;
+}
+
+.pms-fin .fin-renew-table .fin-renew-ref {
+	margin-left: 6px;
+	font-weight: 400;
+	color: var(--fin-mute);
+}
+
+.pms-fin .fin-renew-more {
+	margin-top: 8px;
+	font-size: var(--text-xs, 11px);
+	color: var(--fin-mute);
+}
+
+.pms-fin .fin-stage {
+	display: inline-block;
+	padding: 2px 9px;
+	border-radius: 99px;
+	font-size: 11px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.pms-fin .fin-stage--amber { background: var(--fin-tint-amber); color: #b45309; }
+.pms-fin .fin-stage--sky { background: var(--fin-tint-sky); color: #0369a1; }
+.pms-fin .fin-stage--rose { background: var(--fin-tint-rose); color: #be123c; }
+.pms-fin .fin-stage--green { background: var(--fin-tint-green); color: var(--fin-green-dark); }
+
+.pms-fin .fin-bg--rose,
+.pms-fin .fin-seg--rose { background: var(--fin-rose); }
+.pms-fin .fin-bg--amber,
+.pms-fin .fin-seg--amber { background: var(--fin-amber); }
+.pms-fin .fin-bg--sky,
+.pms-fin .fin-seg--sky { background: var(--fin-sky); }
+
+.pms-fin .fin-pipe-label {
+	margin: 14px 0 6px;
+	font-size: 11px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--fin-mute);
+}
+
+.pms-fin .fin-stack {
+	display: flex;
+	height: 8px;
+	border-radius: 99px;
+	overflow: hidden;
+	background: var(--fin-track);
+	margin-bottom: 8px;
+}
+
+.pms-fin .fin-seg {
+	height: 100%;
+}
+
+.pms-fin .fin-pipe-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: var(--text-sm, 12px);
+	line-height: 2;
+}
+
+.pms-fin .fin-pipe-row b {
+	margin-left: auto;
+}
+
+.pms-fin .fin-pipe-risk {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	margin-top: 14px;
+	padding: 9px 11px;
+	border-radius: 10px;
+	background: var(--fin-tint-rose);
+	font-size: var(--text-sm, 12px);
+}
+
+.pms-fin .fin-pipe-risk b {
+	color: #be123c;
+	white-space: nowrap;
+}
+
+.pms-fin .fin-pipe-rate {
+	margin-top: 14px;
+	padding-top: 12px;
+	border-top: 1px solid var(--fin-line);
+}
+
 /* ---------- responsive ------------------------------------------------ */
 @media (max-width: 1200px) {
 	.pms-fin .fin-kpis,

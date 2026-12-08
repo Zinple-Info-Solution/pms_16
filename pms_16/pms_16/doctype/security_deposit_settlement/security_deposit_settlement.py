@@ -7,7 +7,20 @@ from frappe.utils import flt
 class SecurityDepositSettlement(Document):
 
     def validate(self):
+        self.validate_one_per_lease()
         self.calculate_totals()
+
+    def validate_one_per_lease(self):
+        """The deposit is held once per lease, so it is settled once."""
+        other = frappe.db.get_value(
+            "Security Deposit Settlement",
+            {"lease": self.lease, "docstatus": ["<", 2], "name": ["!=", self.name or ""]},
+            "name",
+        )
+        if other:
+            frappe.throw(
+                f"Lease <b>{self.lease}</b> already has Security Deposit Settlement <b>{other}</b>."
+            )
 
     def calculate_totals(self):
         self.total_deductions = sum(flt(d.amount) for d in (self.deductions or []))

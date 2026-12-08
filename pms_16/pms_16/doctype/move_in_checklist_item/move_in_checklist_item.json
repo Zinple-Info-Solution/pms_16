@@ -6,6 +6,7 @@
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
+  "unit",
   "item",
   "condition",
   "remarks",
@@ -13,11 +14,20 @@
  ],
  "fields": [
   {
+   "fieldname": "unit",
+   "fieldtype": "Link",
+   "label": "Unit",
+   "options": "Unit",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
    "fieldname": "item",
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Item / Area",
-   "reqd": 1
+   "reqd": 1,
+   "columns": 2
   },
   {
    "fieldname": "condition",
@@ -25,25 +35,28 @@
    "in_list_view": 1,
    "label": "Condition",
    "options": "Good\nFair\nDamaged",
-   "reqd": 1
+   "reqd": 1,
+   "columns": 2
   },
   {
    "fieldname": "remarks",
    "fieldtype": "Data",
    "in_list_view": 1,
-   "label": "Remarks"
+   "label": "Remarks",
+   "columns": 2
   },
   {
    "fieldname": "photo",
    "fieldtype": "Attach",
    "label": "Attachment",
-   "in_list_view": 1
+   "in_list_view": 1,
+   "columns": 2
   }
  ],
  "grid_page_length": 50,
  "istable": 1,
  "links": [],
- "modified": "2026-10-14 12:00:00.000000",
+ "modified": "2026-12-08 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Pms 16",
  "name": "Move In Checklist Item",

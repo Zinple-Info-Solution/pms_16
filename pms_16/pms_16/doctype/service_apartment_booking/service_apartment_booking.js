@@ -45,6 +45,22 @@ frappe.ui.form.on('Service Apartment Booking', {
                 call('make_invoice', (r) => {
                     if (r.message) frappe.set_route('Form', 'Sales Invoice', r.message);
                 }), __('Create'));
+
+            if (frm.doc.booking_group) {
+                frm.add_custom_button(__('Group Invoice'), () =>
+                    frappe.call({
+                        method: 'pms_16.pms_16.doctype.service_apartment_booking.service_apartment_booking.make_group_invoice',
+                        args: { booking_group: frm.doc.booking_group },
+                        callback(r) {
+                            if (r.message) frappe.set_route('Form', 'Sales Invoice', r.message);
+                        },
+                    }), __('Create'));
+            }
+        }
+
+        if (frm.doc.booking_group) {
+            frm.add_custom_button(__('Group Bookings'), () =>
+                frappe.set_route('List', 'Service Apartment Booking', { booking_group: frm.doc.booking_group }));
         }
     },
 

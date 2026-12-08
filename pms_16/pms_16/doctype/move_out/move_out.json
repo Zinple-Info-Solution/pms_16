@@ -8,13 +8,15 @@
  "field_order": [
   "naming_series",
   "lease",
-  "unit",
   "notice_date",
   "move_out_date",
   "column_break_main",
   "tenant",
   "forwarding_address",
   "settlement",
+  "section_units",
+  "units",
+  "unit_list",
   "section_checklist",
   "checklist_template",
   "condition_checklist",
@@ -36,15 +38,6 @@
    "in_standard_filter": 1,
    "label": "Lease Agreement",
    "options": "Lease Agreement",
-   "reqd": 1
-  },
-  {
-   "fieldname": "unit",
-   "fieldtype": "Link",
-   "in_list_view": 1,
-   "in_standard_filter": 1,
-   "label": "Unit",
-   "options": "Unit",
    "reqd": 1
   },
   {
@@ -84,6 +77,28 @@
    "no_copy": 1,
    "options": "Security Deposit Settlement",
    "read_only": 1
+  },
+  {
+   "fieldname": "section_units",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "units",
+   "fieldtype": "Table",
+   "label": "Units",
+   "options": "Move Unit",
+   "reqd": 1,
+   "description": "Units leaving now. Remove a unit that is staying; it can get its own Move Out later. The deposit is settled when the last unit of the lease has moved out."
+  },
+  {
+   "fieldname": "unit_list",
+   "fieldtype": "Data",
+   "label": "Units",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "depends_on": "eval:0",
+   "no_copy": 1
   },
   {
    "fieldname": "section_checklist",
@@ -130,7 +145,7 @@
  "is_submittable": 1,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-19 14:00:00.000000",
+ "modified": "2026-12-08 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Pms 16",
  "name": "Move Out",

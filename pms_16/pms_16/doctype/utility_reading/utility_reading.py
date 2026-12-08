@@ -79,17 +79,22 @@ def get_previous_reading(unit, utility_type, lease=None, reading_date=None, name
 
     if lease:
         from pms_16.pms_16.doctype.lease_agreement.lease_agreement import get_lease_chain
-        move_in = frappe.db.get_value(
-            "Move In", {"lease": ["in", get_lease_chain(lease)], "unit": unit, "docstatus": 1},
-            "name", order_by="creation desc",
+        reading = frappe.db.sql(
+            """
+            SELECT mr.reading
+            FROM `tabMove In Meter Reading` mr
+            INNER JOIN `tabMove In` mi ON mi.name = mr.parent AND mr.parenttype = 'Move In'
+            WHERE mi.lease IN %(leases)s
+              AND mi.docstatus = 1
+              AND mr.unit = %(unit)s
+              AND mr.meter_type = %(meter)s
+            ORDER BY mi.creation DESC, mr.idx
+            LIMIT 1
+            """,
+            {"leases": get_lease_chain(lease), "unit": unit, "meter": utility_type},
         )
-        if move_in:
-            reading = frappe.db.get_value(
-                "Move In Meter Reading",
-                {"parent": move_in, "parenttype": "Move In", "meter_type": utility_type},
-                "reading",
-            )
-            return flt(reading)
+        if reading:
+            return flt(reading[0][0])
     return 0
 
 

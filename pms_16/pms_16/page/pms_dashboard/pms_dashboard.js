@@ -150,6 +150,26 @@ pms.dashboard.Financial = class Financial {
 				</div>
 
 				<div class="fin-row fin-quad fin-portfolio"></div>
+
+				<div class="fin-row fin-split fin-renewals">
+					<div class="fin-panel fin-panel-renewals">
+						<div class="fin-panel-head">
+							<div>
+								<h3 class="fin-panel-title">${__("Lease Renewals")}</h3>
+								<div class="fin-legend fin-renew-sub"></div>
+							</div>
+							<a class="fin-renew-all" href="/app/query-report/Expiring Leases">${__("View all")} &rarr;</a>
+						</div>
+						<div class="fin-renew-list"></div>
+					</div>
+
+					<div class="fin-panel fin-panel-pipeline">
+						<div class="fin-panel-head">
+							<h3 class="fin-panel-title">${__("Renewal Pipeline")}</h3>
+						</div>
+						<div class="fin-pipeline"></div>
+					</div>
+				</div>
 			</div>
 		`).appendTo(this.page.main);
 
@@ -301,6 +321,27 @@ pms.dashboard.Financial = class Financial {
 				vacant_units: 16,
 				open_maintenance: 7,
 			},
+
+			renewals: {
+				window: 90,
+				due_30: 3,
+				due_60: 5,
+				due_90: 4,
+				stages: { Renewed: 4, "Offer Drafted": 3, "Moving Out": 1, "Not Started": 4 },
+				rent_at_risk: 142000,
+				rate: 78.6,
+				ended_12m: 28,
+				renewed_12m: 22,
+				upcoming: [
+					{ lease: "LA-0041", tenant: "Rahul Menon", units: "A-104", end_date: "18 Dec 2026", days_left: 11, rent: 28000, stage: "Not Started" },
+					{ lease: "LA-0037", tenant: "Fathima Nasar", units: "B-201", end_date: "02 Jan 2027", days_left: 26, rent: 34000, stage: "Not Started" },
+					{ lease: "LA-0045", tenant: "Joseph Thomas", units: "C-303", end_date: "21 Jan 2027", days_left: 45, rent: 41000, stage: "Not Started" },
+					{ lease: "LA-0039", tenant: "Anjali Nair", units: "A-102", end_date: "28 Dec 2026", days_left: 21, rent: 26000, stage: "Offer Drafted", renewal: "LA-0052" },
+					{ lease: "LA-0043", tenant: "Suresh Kumar", units: "B-105, B-106", end_date: "15 Jan 2027", days_left: 39, rent: 52000, stage: "Offer Drafted", renewal: "LA-0053" },
+					{ lease: "LA-0036", tenant: "Meera Pillai", units: "C-110", end_date: "31 Dec 2026", days_left: 24, rent: 39000, stage: "Moving Out" },
+					{ lease: "LA-0034", tenant: "Arjun Das", units: "A-208", end_date: "20 Dec 2026", days_left: 13, rent: 30000, stage: "Renewed", renewal: "LA-0050" },
+				],
+			},
 		};
 	}
 
@@ -364,6 +405,7 @@ pms.dashboard.Financial = class Financial {
 		this.render_breakdown_legend();
 		this.render_unit_mix();
 		this.render_portfolio();
+		this.render_renewals();
 		this.draw_charts();
 	}
 
@@ -514,6 +556,145 @@ pms.dashboard.Financial = class Financial {
 			</a>`;
 
 		this.$root.find(".fin-portfolio").html(html);
+	}
+
+	// ------------------------------------------------------------- renewals
+	render_renewals() {
+		const r = this.data.renewals;
+		if (!r) {
+			this.$root.find(".fin-renewals").hide();
+			return;
+		}
+		this.$root.find(".fin-renewals").show();
+
+		const esc = frappe.utils.escape_html;
+		const stage_tone = {
+			"Not Started": "amber",
+			"Offer Drafted": "sky",
+			"Moving Out": "rose",
+			Renewed: "green",
+		};
+		const total = r.due_30 + r.due_60 + r.due_90;
+
+		this.$root
+			.find(".fin-renew-sub")
+			.text(__("{0} leases ending in the next {1} days", [total, r.window]));
+
+		// ---- upcoming expiries table
+		let list;
+		if (!r.upcoming.length) {
+			list = `<div class="fin-empty">${__("No leases end in the next {0} days.", [r.window])}</div>`;
+		} else {
+			const rows = r.upcoming
+				.map((row) => {
+					const urgent = row.days_left <= 30 ? " is-urgent" : "";
+					const days =
+						row.days_left === 0
+							? __("Today")
+							: row.days_left === 1
+							? __("1 day")
+							: __("{0} days", [row.days_left]);
+					const link = row.renewal
+						? `<a class="fin-renew-ref" href="/app/lease-agreement/${encodeURIComponent(row.renewal)}">${esc(row.renewal)}</a>`
+						: "";
+					return `
+						<tr>
+							<td><a href="/app/lease-agreement/${encodeURIComponent(row.lease)}">${esc(row.lease)}</a></td>
+							<td class="fin-renew-tenant" title="${esc(row.tenant || "")}">${esc(row.tenant || "")}</td>
+							<td class="fin-renew-units" title="${esc(row.units || "")}">${esc(row.units || "–")}</td>
+							<td>${esc(row.end_date)}</td>
+							<td class="fin-renew-days${urgent}">${days}</td>
+							<td class="fin-renew-rent">${this.money(row.rent)}</td>
+							<td><span class="fin-stage fin-stage--${stage_tone[row.stage]}">${__(row.stage)}</span>${link}</td>
+						</tr>`;
+				})
+				.join("");
+			list = `
+				<div class="fin-renew-scroll">
+					<table class="fin-renew-table">
+						<thead><tr>
+							<th>${__("Lease")}</th>
+							<th>${__("Tenant")}</th>
+							<th>${__("Units")}</th>
+							<th>${__("Ends On")}</th>
+							<th>${__("Left")}</th>
+							<th class="fin-renew-rent">${__("Rent / Month")}</th>
+							<th>${__("Renewal")}</th>
+						</tr></thead>
+						<tbody>${rows}</tbody>
+					</table>
+				</div>`;
+			if (total > r.upcoming.length) {
+				list += `<div class="fin-renew-more">${__("Showing {0} of {1}. Leases that still need action are listed first.", [
+					r.upcoming.length,
+					total,
+				])}</div>`;
+			}
+		}
+		this.$root.find(".fin-renew-list").html(list);
+
+		// ---- pipeline: when they end, where they stand, how many renew
+		const buckets = [
+			{ label: __("Within 30 days"), value: r.due_30, tone: "rose" },
+			{ label: __("31 – 60 days"), value: r.due_60, tone: "amber" },
+			{ label: __("61 – 90 days"), value: r.due_90, tone: "sky" },
+		];
+		const bar = total
+			? buckets
+					.filter((b) => b.value)
+					.map(
+						(b) =>
+							`<span class="fin-seg fin-seg--${b.tone}" style="width:${(b.value / total) * 100}%"
+								title="${b.label}: ${b.value}"></span>`
+					)
+					.join("")
+			: "";
+		const bucket_rows = buckets
+			.map(
+				(b) => `
+				<div class="fin-pipe-row">
+					<i class="fin-dot fin-bg--${b.tone}"></i>
+					<span>${b.label}</span>
+					<b>${b.value}</b>
+				</div>`
+			)
+			.join("");
+
+		const stages = ["Not Started", "Offer Drafted", "Moving Out", "Renewed"]
+			.map(
+				(st) => `
+				<div class="fin-pipe-row">
+					<span class="fin-stage fin-stage--${stage_tone[st]}">${__(st)}</span>
+					<b>${r.stages[st] || 0}</b>
+				</div>`
+			)
+			.join("");
+
+		const rate =
+			r.rate === null || r.rate === undefined
+				? `<div class="fin-tile-value">&ndash;</div>
+				   <div class="fin-tile-note">${__("no leases ended in the last 12 months")}</div>`
+				: `<div class="fin-tile-value">${flt(r.rate, 1)}%</div>
+				   <div class="fin-track"><div class="fin-track-fill" style="width:${Math.min(100, flt(r.rate))}%"></div></div>
+				   <div class="fin-tile-note">${__("{0} of {1} leases that ended in the last 12 months", [
+						r.renewed_12m,
+						r.ended_12m,
+					])}</div>`;
+
+		this.$root.find(".fin-pipeline").html(`
+			<div class="fin-pipe-label">${__("Ending in")}</div>
+			<div class="fin-stack">${bar}</div>
+			${bucket_rows}
+			<div class="fin-pipe-label">${__("Status")}</div>
+			${stages}
+			<div class="fin-pipe-risk">
+				<span>${__("Monthly rent not yet renewed")}</span>
+				<b>${this.money(r.rent_at_risk)}</b>
+			</div>
+			<div class="fin-pipe-rate">
+				<div class="fin-tile-label">${__("Renewal Rate")}</div>
+				${rate}
+			</div>`);
 	}
 
 	// -------------------------------------------------------- svg utilities

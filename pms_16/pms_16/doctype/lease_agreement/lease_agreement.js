@@ -39,14 +39,15 @@ frappe.ui.form.on('Lease Agreement', {
 
         // Move In / Move Out for active leases
         if (frm.doc.docstatus === 1 && frm.doc.status === "Active") {
+            // One Move In for all the lease's units (remove any that aren't moving in now)
             frm.add_custom_button(__("Move In"), () => {
-                pick_lease_unit(frm, unit => frappe.call({
+                frappe.call({
                     method: "pms_16.pms_16.doctype.lease_agreement.lease_agreement.make_move_in",
-                    args: { lease_name: frm.doc.name, unit },
+                    args: { lease_name: frm.doc.name },
                     callback(r) {
                         if (r.message) frappe.set_route("Form", "Move In", r.message);
                     }
-                }));
+                });
             }, __("Create"));
 
             frm.add_custom_button(__("Utility Reading"), () => {
@@ -56,14 +57,15 @@ frappe.ui.form.on('Lease Agreement', {
                 });
             }, __("Create"));
 
+            // One Move Out for all the lease's units (remove any that aren't moving out now)
             frm.add_custom_button(__("Move Out"), () => {
-                pick_lease_unit(frm, unit => frappe.call({
+                frappe.call({
                     method: "pms_16.pms_16.doctype.lease_agreement.lease_agreement.make_move_out",
-                    args: { lease_name: frm.doc.name, unit },
+                    args: { lease_name: frm.doc.name },
                     callback(r) {
                         if (r.message) frappe.set_route("Form", "Move Out", r.message);
                     }
-                }));
+                });
             }, __("Create"));
         }
 
@@ -540,19 +542,6 @@ frappe.ui.form.on('Lease Agreement Unit', {
 
     monthly_rent(frm) { update_rent_from_units(frm); },
 });
-
-// Move In / Move Out are per unit: ask which one when the lease has several.
-function pick_lease_unit(frm, callback) {
-    const units = (frm.doc.units || []).map(u => u.unit_id).filter(Boolean);
-    if (units.length <= 1) {
-        callback(units[0]);
-        return;
-    }
-    frappe.prompt({
-        fieldname: "unit", fieldtype: "Select", label: __("Unit"),
-        options: units, reqd: 1, default: units[0],
-    }, values => callback(values.unit), __("Select Unit"), __("Continue"));
-}
 
 // Rent Amount follows the sum of the unit rents as units are added/removed.
 function update_rent_from_units(frm) {

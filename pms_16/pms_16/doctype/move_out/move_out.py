@@ -2,50 +2,70 @@
 import frappe
 from frappe.model.document import Document
 from pms_16.pms_16.doctype.unit.unit import sync_unit_listing
-from pms_16.pms_16.doctype.move_in.move_in import fill_checklist_from_template, validate_checklist_attachments
+from pms_16.pms_16.doctype.move_in.move_in import (
+    fill_checklist_from_template,
+    get_unit_ids,
+    get_units_on_docs,
+    validate_checklist_attachments,
+    validate_unit_rows,
+    validate_units,
+)
 
 
 class MoveOut(Document):
 
     def validate(self):
-        self.validate_unit_on_lease()
+        validate_units(self)
+        self.validate_not_moving_out_already()
         fill_checklist_from_template(self)
+        validate_unit_rows(self)
         validate_checklist_attachments(self)
 
     def before_update_after_submit(self):
+        validate_unit_rows(self, tables=("attachments",))
         validate_checklist_attachments(self)
 
-    def validate_unit_on_lease(self):
-        if not (self.lease and self.unit):
-            return
-        lease_units = frappe.get_all(
-            "Lease Agreement Unit", filters={"parent": self.lease}, pluck="unit_id"
-        )
-        if self.unit not in lease_units:
-            frappe.throw(
-                f"Unit <b>{self.unit}</b> is not part of Lease Agreement <b>{self.lease}</b>."
-            )
+    def validate_not_moving_out_already(self):
+        """A unit leaves on one Move Out only (drafts count too)."""
+        taken = get_units_on_docs("Move Out", [self.lease], docstatus=(0, 1), exclude=self.name)
+        for unit in get_unit_ids(self):
+            if unit in taken:
+                frappe.throw(f"Unit <b>{unit}</b> is already on Move Out <b>{taken[unit]}</b>.")
 
     def on_update(self):
-        """Notice is given the moment this draft exists with a notice_date
-        (before the actual move-out submission) — mark the lease and put
-        the unit back on the market immediately, even though the tenant
-        is still living there."""
+        """Notice is given the moment this draft is saved with a notice_date:
+        its units go back on the market while the tenant still lives there.
+        The lease itself is on notice only once every one of its units is."""
         if self.docstatus == 0 and self.notice_date:
-            frappe.db.set_value("Lease Agreement", self.lease, "status", "Notice Given")
-            unit_status = frappe.db.get_value("Unit", self.unit, "status")
-            if unit_status == "Occupied":
-                frappe.db.set_value("Unit", self.unit, "status", "Notice Given")
-                sync_unit_listing(self.unit, "Notice Given")
+            for unit in get_unit_ids(self):
+                if frappe.db.get_value("Unit", unit, "status") == "Occupied":
+                    frappe.db.set_value("Unit", unit, "status", "Notice Given")
+                    sync_unit_listing(unit, "Notice Given")
+            if not get_units_still_on_lease(self.lease, docstatus=(0, 1)):
+                frappe.db.set_value("Lease Agreement", self.lease, "status", "Notice Given")
 
     def on_cancel(self):
-        # Submitting put the unit into make-ready (billing.on_move_out); the
-        # tenant hasn't actually left, so give the unit back its occupied state.
-        if frappe.db.get_value("Unit", self.unit, "status") == "Under Maintenance":
-            status = "Notice Given" if self.notice_date else "Occupied"
-            frappe.db.set_value("Unit", self.unit, "status", status)
-            sync_unit_listing(self.unit, status)
+        # Submitting put the units into make-ready (billing.on_move_out); the
+        # tenant hasn't actually left, so give the units back their state.
+        status = "Notice Given" if self.notice_date else "Occupied"
+        for unit in get_unit_ids(self):
+            if frappe.db.get_value("Unit", unit, "status") == "Under Maintenance":
+                frappe.db.set_value("Unit", unit, "status", status)
+                sync_unit_listing(unit, status)
 
         if self.settlement and frappe.db.get_value("Security Deposit Settlement", self.settlement, "docstatus") == 0:
-            frappe.delete_doc("Security Deposit Settlement", self.settlement, ignore_permissions=True)
-            self.db_set("settlement", None)
+            settlement = self.settlement
+            self.db_set("settlement", None)  # unlink first, or the delete is refused
+            frappe.delete_doc("Security Deposit Settlement", settlement, ignore_permissions=True)
+
+
+def get_units_still_on_lease(lease, docstatus=(1,)):
+    """Units of the lease that no Move Out (in these docstatuses) covers."""
+    lease_units = frappe.get_all(
+        "Lease Agreement Unit",
+        filters={"parent": lease, "parenttype": "Lease Agreement"},
+        pluck="unit_id",
+        order_by="idx",
+    )
+    gone = get_units_on_docs("Move Out", [lease], docstatus=docstatus)
+    return [u for u in lease_units if u and u not in gone]

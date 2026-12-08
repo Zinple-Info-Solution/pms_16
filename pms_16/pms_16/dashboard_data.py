@@ -13,7 +13,7 @@
 
 import frappe
 from frappe.utils import (
-    flt, getdate, nowdate, add_months, get_first_day, get_last_day, formatdate,
+    add_days, add_months, date_diff, flt, formatdate, get_first_day, get_last_day, getdate, nowdate,
 )
 
 # Sub-query: every Sales Invoice that was raised from a rent schedule row.
@@ -284,6 +284,131 @@ def overdue_summary():
 
 
 # --------------------------------------------------------------------------
+# Lease renewals (leases ending in the next 90 days, and how many get renewed)
+# --------------------------------------------------------------------------
+RENEWAL_WINDOW = 90  # days ahead
+RENEWAL_LIST_LIMIT = 8
+
+
+def _renewal_stage(lease, renewal_docstatus):
+    if renewal_docstatus == 1:
+        return "Renewed"
+    if renewal_docstatus == 0:
+        return "Offer Drafted"
+    if lease.status == "Notice Given":
+        return "Moving Out"
+    return "Not Started"
+
+
+def lease_renewals():
+    """Leases ending within RENEWAL_WINDOW days, where each one stands, and
+    the share of leases that ended in the last 12 months that were renewed.
+    A renewal is a Lease Agreement whose renewed_from is the old lease."""
+    empty = {
+        "window": RENEWAL_WINDOW,
+        "due_30": 0, "due_60": 0, "due_90": 0,
+        "stages": {"Renewed": 0, "Offer Drafted": 0, "Moving Out": 0, "Not Started": 0},
+        "rent_at_risk": 0.0,
+        "rate": None, "ended_12m": 0, "renewed_12m": 0,
+        "upcoming": [],
+    }
+    if not _has_dt("Lease Agreement"):
+        return empty
+
+    today = getdate(nowdate())
+    leases = frappe.get_all(
+        "Lease Agreement",
+        filters={
+            "docstatus": 1,
+            "status": ["in", ["Active", "Notice Given"]],
+            "end_date": ["between", [today, add_days(today, RENEWAL_WINDOW)]],
+        },
+        fields=["name", "tenant", "status", "end_date", "rent_amount", "total_rent"],
+        order_by="end_date asc, name asc",
+    )
+
+    # the latest non-cancelled renewal of each lease (submitted wins over draft)
+    renewal_of = {}
+    if leases:
+        for r in frappe.get_all(
+            "Lease Agreement",
+            filters={"renewed_from": ["in", [l.name for l in leases]], "docstatus": ["<", 2]},
+            fields=["name", "renewed_from", "docstatus"],
+        ):
+            if renewal_of.get(r.renewed_from, {}).get("docstatus") != 1:
+                renewal_of[r.renewed_from] = r
+
+    units = {}
+    if leases:
+        for u in frappe.get_all(
+            "Lease Agreement Unit",
+            filters={"parenttype": "Lease Agreement", "parent": ["in", [l.name for l in leases]]},
+            fields=["parent", "unit_id"],
+            order_by="idx asc",
+        ):
+            if u.unit_id:
+                units.setdefault(u.parent, []).append(u.unit_id)
+
+    tenant_names = {}
+    tenants = list({l.tenant for l in leases if l.tenant})
+    if tenants:
+        tenant_names = dict(frappe.get_all(
+            "Tenant", filters={"name": ["in", tenants]}, fields=["name", "full_name"], as_list=True
+        ))
+
+    out = empty
+    rows = []
+    for lease in leases:
+        days_left = date_diff(lease.end_date, today)
+        if days_left <= 30:
+            out["due_30"] += 1
+        elif days_left <= 60:
+            out["due_60"] += 1
+        else:
+            out["due_90"] += 1
+
+        renewal = renewal_of.get(lease.name)
+        stage = _renewal_stage(lease, renewal.docstatus if renewal else None)
+        out["stages"][stage] += 1
+        rent = flt(lease.rent_amount) or flt(lease.total_rent)
+        if stage in ("Not Started", "Moving Out"):
+            out["rent_at_risk"] += rent
+
+        rows.append({
+            "lease": lease.name,
+            "tenant": tenant_names.get(lease.tenant) or lease.tenant,
+            "units": ", ".join(units.get(lease.name, [])),
+            "end_date": formatdate(lease.end_date, "d MMM yyyy"),
+            "days_left": days_left,
+            "rent": rent,
+            "stage": stage,
+            "renewal": renewal.name if renewal else None,
+        })
+
+    # leases that still need someone to act come first, then by end date
+    order = {"Not Started": 0, "Offer Drafted": 1, "Moving Out": 2, "Renewed": 3}
+    rows.sort(key=lambda r: (order[r["stage"]], r["days_left"]))
+    out["upcoming"] = rows[:RENEWAL_LIST_LIMIT]
+
+    # renewal rate: leases that ended in the last 12 months that were renewed
+    ended = frappe.get_all(
+        "Lease Agreement",
+        filters={"docstatus": 1, "end_date": ["between", [add_months(today, -12), add_days(today, -1)]]},
+        pluck="name",
+    )
+    if ended:
+        renewed = set(frappe.get_all(
+            "Lease Agreement",
+            filters={"renewed_from": ["in", ended], "docstatus": 1},
+            pluck="renewed_from",
+        ))
+        out["ended_12m"] = len(ended)
+        out["renewed_12m"] = len(renewed)
+        out["rate"] = flt(len(renewed) / len(ended) * 100, 1)
+    return out
+
+
+# --------------------------------------------------------------------------
 # Month buckets for the selected period
 # --------------------------------------------------------------------------
 def _buckets(period):
@@ -410,4 +535,5 @@ def financial_overview(period="this_year"):
             "active_leases": active_leases,
             "open_maintenance": open_maintenance,
         },
+        "renewals": lease_renewals(),
     }

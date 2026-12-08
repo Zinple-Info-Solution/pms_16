@@ -13,6 +13,7 @@
   "unit",
   "column_break_main",
   "status",
+  "booking_group",
   "check_in",
   "check_out",
   "no_of_nights",
@@ -83,6 +84,17 @@
    "label": "Status",
    "options": "Booked\nChecked In\nChecked Out\nCancelled",
    "read_only": 1
+  },
+  {
+   "fieldname": "booking_group",
+   "fieldtype": "Data",
+   "label": "Group Booking",
+   "read_only": 1,
+   "no_copy": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "depends_on": "booking_group",
+   "description": "Units booked together for the same guest. They can share one invoice."
   },
   {
    "fieldname": "check_in",
@@ -188,7 +200,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-07 10:00:00.000000",
+ "modified": "2026-12-08 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Pms 16",
  "name": "Service Apartment Booking",
